@@ -435,8 +435,25 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const cell = el('div', 'sw-run__mapcell');
     const map = el('div', 'sw-run__map');
     map.append(mapArt(regions));
+    // focus35 (panel23j-b: a tap on the held Reedwater or the shut Bay did nothing at all). A
+    // region you can't pick still takes the tap and says why on the line over Set out.
+    let why: HTMLElement | null = null;
+    const tellWhy = (m: HTMLElement, words: string) => {
+      if (!why) return;
+      why.textContent = words;
+      why.dataset.why = '';
+      m.removeAttribute('data-nope');
+      void m.offsetWidth;
+      m.dataset.nope = '';
+    };
     for (const r of regions) {
+      const shut = r.done
+        ? t('flow.region.held', { name: r.name })
+        : !r.open
+          ? t(r.last ? 'flow.region.after' : 'flow.region.closed', { name: r.name })
+          : null;
       const m = button('sw-run__marker', '', () => {
+        if (shut) return tellWhy(m, shut);
         pickedRegion = r.id;
         render(ctl.state, true);
       });
@@ -453,17 +470,11 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         m.append(st);
       }
       m.setAttribute('aria-pressed', String(r.id === pickedRegion));
-      if (r.done) {
-        m.dataset.done = '';
-        m.disabled = true;
-        m.setAttribute('aria-label', t('flow.region.held', { name: r.name }));
-      } else if (!r.open) {
-        m.dataset.locked = '';
-        m.disabled = true;
-        m.setAttribute(
-          'aria-label',
-          t(r.last ? 'flow.region.after' : 'flow.region.closed', { name: r.name }),
-        );
+      if (shut) {
+        if (r.done) m.dataset.done = '';
+        else m.dataset.locked = '';
+        m.setAttribute('aria-disabled', 'true');
+        m.setAttribute('aria-label', shut);
       }
       map.append(m);
     }
@@ -498,7 +509,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       b.setAttribute('aria-label', t('flow.end.quit'));
       back.push(b);
     }
-    return [body, foot(hint, ...back, ...others(other), go)];
+    const f = foot(hint, ...back, ...others(other), go);
+    why = f.querySelector<HTMLElement>('.sw-run__next');
+    why?.setAttribute('aria-live', 'polite');
+    return [body, f];
   };
 
   // ---- reward ----

@@ -120,6 +120,13 @@ const CSS = `
   box-shadow: inset 0 0 0 1px var(--sc-rim), inset 0 1px 0 rgba(225, 245, 240, 0.22),
     inset 0 0 28px rgba(120, 190, 195, 0.1), 0 5px 0 rgba(2, 8, 10, 0.8), 0 18px 40px rgba(0, 0, 0, 0.5); }
 .tc-panel-host:has(.sw-set) .tc-backdrop { background: var(--sc-scrim); }
+/* focus35 (panel23j-a, 844x390 Larger): the sheet was taller than the panel, so the panel scrolled
+   as well as the list, and Done (the footer) sat over the list's last rows: Larger was half under
+   it. The panel is a column the sheet shrinks into, so only the list scrolls, Done stays below it,
+   and a control focused or opened in the list is scrolled clear of the edges. */
+.tc-panel:has(> .sw-set) { display: flex; flex-direction: column; overflow: hidden; }
+.tc-panel > .sw-set { flex: 0 1 auto; min-height: 0; max-width: 100%; }
+.sw-set__list { scroll-padding-block: 8px; }
 .sw-set { ${TOKENS}
   font-family: var(--sw-font-body); color: var(--sc-text); display: flex; flex-direction: column;
   gap: 12px; width: min(calc(100vw - 64px), 460px); text-align: left; max-height: 86vh; }
@@ -332,6 +339,7 @@ export function openSettings(opts: SettingsOptions): () => void {
   const close = () => handle?.close();
   const W = SETTINGS_WORDS;
   const list = el(doc, 'div', { class: 'sw-set__list' });
+  keepInView(list);
   const audio = opts.from === 'title' ? opts.audio : null;
   if (audio) {
     list.append(
@@ -488,6 +496,17 @@ export function openSettings(opts: SettingsOptions): () => void {
   return close;
 }
 
+/**
+ * focus35: a control focused in the scrolling list (Tab, the arrow keys) or a section opened in it
+ * (a `<details>`) is scrolled wholly into the list's view, never left under its edge.
+ */
+function keepInView<T extends HTMLElement>(list: T): T {
+  const show = (e: Element | null) => e?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  list.addEventListener('focusin', (e) => show(e.target as Element | null));
+  list.addEventListener('toggle', (e) => show(e.target as Element | null), true);
+  return list;
+}
+
 /** The difficulty words (text.json `difficulty`). */
 export const difficultyWords = (): DifficultyText => ({
   title: t('difficulty.title'),
@@ -559,7 +578,9 @@ export function openDifficultyPicker(opts: DifficultyPickerOptions): () => void 
     { class: 'sw-set', 'data-testid': 'difficulty-picker', role: 'dialog', 'aria-label': D.title },
     el(doc, 'h2', { class: 'sw-set__kicker' }, D.title),
     el(doc, 'p', { class: 'sw-set__p' }, D.note),
-    el(doc, 'div', { class: 'sw-set__list', role: 'group', 'aria-label': D.label }, ...levels),
+    keepInView(
+      el(doc, 'div', { class: 'sw-set__list', role: 'group', 'aria-label': D.label }, ...levels),
+    ),
     el(
       doc,
       'div',
@@ -663,6 +684,7 @@ export function openAbout(opts: { stack: StackLike; doc: Document; onClose?: () 
       ),
     ),
   );
+  keepInView(list);
   const content = el(
     doc,
     'div',

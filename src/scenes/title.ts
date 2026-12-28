@@ -65,6 +65,8 @@ const CSS = `
    size (the menu's capped chrome, as D-086 caps the battle's). */
 @media (max-height: 460px) {
   :root[data-sw-text] .sw-title__pair > .sw-btn { --tc-text-scale: 1; white-space: nowrap; }
+  /* One line here, clear of the badge on its own: the words stay centred. */
+  .sw-title__pair > .sw-btn.sw-title__daily--streak { padding-top: 4px; padding-bottom: 4px; }
 }
 /* Today's squall already played: still there to replay, but quieter, with a tick. */
 .sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
@@ -80,6 +82,10 @@ const CSS = `
   box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.7), 0 2px 0 rgba(2, 8, 10, 0.7);
   text-shadow: none; pointer-events: none; font-variant-numeric: tabular-nums; }
 .sw-title__streak .sw-flame { font-size: 16px; }
+/* focus35 (panel23j-a/b): a label on two lines (Larger text, or Spanish) ran its first line under
+   the badge ("✓ REPLAY" / "✓ REPETIR"). The badge rides higher, and the words start below it. */
+.sw-title__pair > .sw-btn.sw-title__daily--streak { padding-top: 18px; padding-bottom: 8px; }
+.sw-title__pair > .sw-btn.sw-title__daily--streak > .sw-title__streak { top: -15px; }
 .sw-title__streak[data-state='risk'] { color: #d8cdb0; background: #1c2528;
   box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.45), 0 2px 0 rgba(2, 8, 10, 0.7); }
 .sw-title__streak[data-state='safe'] .sw-flame { animation: sw-flame-lick 1.6s ease-in-out infinite;
@@ -207,6 +213,18 @@ const CARNIVAL_TITLE = `
 @media (max-height: 700px) {
   .sw-title__actions:has(> .sw-title__ask) > .sw-title__pair,
   .sw-title__actions:has(> .sw-title__ask) > .sw-title__discord { display: none; }
+}
+/* focus35 (panel23j-b, 360x640, Spanish, Larger, a returning player with Discord): the corner's
+   "Cómo se juega" lay over the Link Discord line. On a short portrait screen the corner joins the
+   column, under everything else (it can't lie over any of it), and the name sits higher to make
+   the room. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .sw-screen.sw-title { padding-top: max(24px, var(--sw-safe-top)); gap: 8px;
+    padding-bottom: max(2px, var(--sw-safe-bottom)); }
+  .sw-title__actions { gap: 8px; }
+  .sw-title__corner { position: static; margin-top: auto; align-self: stretch;
+    margin-left: calc(max(clamp(4px, 1.2vmin, 14px), var(--sw-safe-left)) - clamp(12px, 4vmin, 48px));
+    margin-right: calc(100px - clamp(12px, 4vmin, 48px)); row-gap: 2px; }
 }
 /* flow15 (panel: Discord outweighed Start and Daily): one primary CTA. Link Discord is a quiet
    line under the buttons, no rim and no fill: still a real 44 px target, never greyed out. */
@@ -455,6 +473,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       // Records shares its row.
       const quietRow: HTMLElement[] = [];
       let openBattles: ((instant?: boolean) => void) | null = null;
+      let battlesBtn: HTMLElement | null = null;
       if (opts.battles) {
         const bt = opts.battles;
         openBattles = (instant = false) => {
@@ -469,6 +488,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         stars.textContent = `★ ${bt.stars}`;
         b.append(stars);
         b.setAttribute('aria-label', `${bt.label}. ${bt.starsLabel}`);
+        battlesBtn = b;
         quietRow.push(b);
       }
       if (opts.records) {
@@ -553,9 +573,20 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       // it (the Battles list Back from a replay opens, How to play, Settings) left its buttons
       // live underneath: screen readers still read "Continue · The Reedwater, battle 2 of 4" and
       // a tap aimed at Continue landed on the list's top row (a replay). Under a modal it is inert.
-      // The stack puts focus back before it says so, so the button that opened the modal is
-      // given focus again here (as the stack does for a live opener).
+      // focus35 (panel23j-a #2): the button that opened the panel gets focus back when it closes.
+      // The stack can't do it: it restores focus before telling its listeners, while the title is
+      // still inert, so it sends focus to its home (the canvas) instead. And by the time this
+      // listener hears of the open, the panel has already taken focus. So the title remembers its
+      // last focused or pressed control itself, and after the close takes focus back from wherever
+      // the stack left it (the canvas, or nothing), never from a panel still open.
       let opener: HTMLElement | null = null;
+      let lastControl: HTMLElement | null = null;
+      const noteControl = (e: Event) => {
+        const c = (e.target as Element | null)?.closest?.('button, a[href], [tabindex]');
+        if (c instanceof HTMLElement && el?.contains(c)) lastControl = c;
+      };
+      el.addEventListener('focusin', noteControl);
+      el.addEventListener('pointerdown', noteControl, true);
       const syncInert = () => {
         const screen = el;
         if (!screen) return;
@@ -563,7 +594,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         if (covered === screen.inert) return;
         if (covered) {
           const a = doc.activeElement;
-          opener = a instanceof HTMLElement && screen.contains(a) ? a : null;
+          opener = a instanceof HTMLElement && screen.contains(a) ? a : lastControl;
         }
         screen.inert = covered;
         screen.toggleAttribute('inert', covered);
@@ -571,7 +602,12 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
           const back = opener;
           opener = null;
           const a = doc.activeElement;
-          if (back?.isConnected && (!a || a === doc.body)) back.focus({ preventScroll: true });
+          const lost =
+            !a ||
+            a === doc.body ||
+            a === doc.documentElement ||
+            !(screen.contains(a) || a.closest('.tc-panel-host'));
+          if (back?.isConnected && lost) back.focus({ preventScroll: true });
         }
       };
       offStack = ctx.ui.stack.onChange(syncInert);
@@ -596,7 +632,11 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       audio.setTheme('title');
       backdrop = mountTitleBackdrop(ctx);
       // fix25b (panel23c N6): Back from a replay lands on the list itself, not a title flash.
-      if (opts.battles?.openNow) openBattles?.(true);
+      if (opts.battles?.openNow) {
+        // Opened for the player (Back from a replay): Battles is the button it belongs to.
+        lastControl = battlesBtn;
+        openBattles?.(true);
+      }
     },
     exit() {
       offStack?.();
@@ -620,10 +660,13 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       backdrop?.update(dt);
       // Enter on a focused button is already its click; with nothing focused it starts.
       // A panel over the title (How to play, Link Discord?) keeps its own Enter.
+      // focus35: "nothing focused" is the page itself, never the canvas or any other element: a
+      // panel's close once left focus on the canvas, and Enter there started battle 1.
+      const a = el?.ownerDocument.activeElement ?? null;
       if (
         ctx.input.pressed('confirm') &&
         !ctx.ui.stack.hasModal &&
-        !el?.contains(el.ownerDocument.activeElement)
+        (!a || a === a.ownerDocument.body || a === a.ownerDocument.documentElement)
       )
         enterKey();
     },

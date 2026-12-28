@@ -135,6 +135,10 @@ test.describe('run flow', () => {
       copy('flow.regionsHeld', { done: 1, total: 4 }),
     );
     await expect(tid(page, 'run-region-reedwater')).toBeDisabled();
+    // focus35: a tap on it says why it can't be picked, on the line over Set out.
+    const held = await tid(page, 'run-region-reedwater').getAttribute('aria-label');
+    await tid(page, 'run-region-reedwater').click({ force: true });
+    await expect(page.locator('.sw-run__next[data-why]')).toHaveText(held ?? 'x');
 
     // Each region is one battle and its boss (D-032; flow15: the Reedwater's three make 9 fights).
     for (const region of ['gale-cliffs', 'rime-fens']) {

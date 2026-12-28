@@ -97,6 +97,7 @@ export function mountRender(hud: HudCore): void {
     hud.renderEnd();
     hud.renderReadout();
     fitRail();
+    fitLabels();
     fitEnd();
     renderHighlight();
     // The commands may have grown under an open card: it moves off them (hud5).
@@ -264,6 +265,26 @@ export function mountRender(hud: HudCore): void {
   }
 
   /**
+   * focus35 (panel23j-b: "Desha-cer" and "Reini-ciar turno" at 667x375, Spanish, Larger). On a
+   * phone on its side Undo and Restart share a 100 px column, and a label is never cut inside a
+   * word: a word wider than its button sets that label a pixel smaller, down to LABEL_MIN.
+   */
+  const LABEL_MIN = 8;
+  function fitLabels(): void {
+    const labels = [...hud.controls.querySelectorAll<HTMLElement>('.sw-ctl__lines')];
+    for (const e of labels) e.style.fontSize = '';
+    if (!hud.landscape()) return;
+    for (const e of labels) {
+      if (e.getClientRects().length === 0) continue;
+      let px = Number.parseFloat(getComputedStyle(e).fontSize);
+      while (e.scrollWidth > e.clientWidth + 0.5 && px > LABEL_MIN) {
+        px -= 1;
+        e.style.fontSize = `${px}px`;
+      }
+    }
+  }
+
+  /**
    * fit34 (panel23i-b: "FIN DEL TURNO / 2 golpes a casas" at 667x375, Larger text, grew up out of
    * its 50 px slot and covered Hint whole). On a phone on its side End turn has a fixed slot at
    * the foot of the right column, and a two-line word over a two-line count needs more. The
@@ -307,6 +328,7 @@ export function mountRender(hud: HudCore): void {
         requestAnimationFrame(() => {
           if (hud.disposed) return;
           fitRail();
+          fitLabels();
           fitEnd();
         });
     });
@@ -315,6 +337,7 @@ export function mountRender(hud: HudCore): void {
   void doc?.fonts?.ready.then(() => {
     if (hud.disposed) return;
     fitRail();
+    fitLabels();
     fitEnd();
   });
 

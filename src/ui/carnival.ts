@@ -76,7 +76,7 @@ ${PL} .sw-end__sub, ${PL} .sw-end .sw-abil__confirm-sub { line-height: 1.05; }
 ${LT} ${PL} .sw-end > .sw-end__btn, ${LT} ${PL} .sw-end > .sw-abil__confirm { --tc-text-scale: 1; }
 ${PL} .sw-end[data-fit="tight"] .sw-end__sub, ${PL} .sw-end[data-fit="tight"] .sw-abil__confirm-sub { display: none; }
 ${LT} ${PL} .sw-ctl .sw-hb { --tc-text-scale: 1; }
-${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { --tc-text-scale: 1; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
+${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { --tc-text-scale: 1; line-height: 1.05; overflow: visible; }
 ${LARGER} ${PP} .tc-region[data-region="top"], ${LARGER} ${PP} .tc-region[data-region="captionLane"],
 ${LARGER} ${PP} .tc-region[data-region="bottom"], ${LARGER} ${PL} .sw-read, ${LARGER} ${PL} .sw-turn,
 ${LARGER} ${PL} .sw-alm__band { --sw-text-floor: ${CAPPED_FLOOR_PX}px; }
@@ -126,7 +126,7 @@ ${LARGER} ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonusmiss { displ
 @media (max-width: 700px) {
   ${LT} ${PL} .sw-wcard { --tc-text-scale: 1; }
   ${LT} ${PL} .sw-wcard__hp { gap: 1px; }
-  ${LT} ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; hyphens: auto; }
+  ${LT} ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; }
 }
 `;
 
@@ -542,10 +542,10 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-end > .sw-abil__confirm { font-size: 15px; letter-spacing: 0; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-end__btn > .sw-end__word { text-wrap: balance; max-width: 100%; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { font-size: 12px; line-height: 1.05;
-  overflow: visible; overflow-wrap: anywhere; }
+  overflow: visible; }
 /* fix26b: Tempest drops the Hint, and es "Último paso" spilled its narrow Undo at 640x360. */
 @media (max-width: 700px) {
-  :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; hyphens: auto; }
+  :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; }
 }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__text,
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
@@ -900,6 +900,10 @@ ${PL} .sw-ctl .sw-hb { flex: 1 1 40%; min-width: 44px; padding: 2px 3px; height:
 ${PL} .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
 ${PL} .sw-ctl__hint .sw-ico { display: block; width: 20px; height: 20px; }
 ${PL} .sw-ctl .sw-ctl__lines { min-width: 0; overflow: hidden; text-align: center; }
+/* focus35 (panel23j-b: "Desha-cer", "Reini-ciar turno" at 667x375, Spanish, Larger): a label is
+   never cut inside a word, with or without a hyphen. A word too wide for its button sets the
+   label a size down instead (hud/render.ts fitLabels). */
+${PL} .sw-ctl .sw-ctl__lines { hyphens: manual; overflow-wrap: normal; word-break: normal; }
 /* The same words in both orientations (hud5, uxa11y #15): "Undo" and "Restart turn", no sub. */
 ${PL} .sw-ctl__sub { display: none; }
 ${PL} .sw-ctl .sw-ctl__long { display: inline; }

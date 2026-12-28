@@ -29,6 +29,7 @@ import {
   recordResult,
   reportDaily,
   SHARE_MAX,
+  shareLegend,
   shareText,
   squallNumber,
   streaks,
@@ -282,6 +283,16 @@ describe('share text', () => {
     expect(text).toMatch(/ 0\/7 /);
     expect(text).not.toContain('⬛⬛⬛⬛⬛⬛⬛');
     expect(text.split('\n')).toHaveLength(4);
+  });
+
+  it('focus35: colour-blind mode shares squares that differ by more than red and green', () => {
+    const r = result({ turns: 4, turnLoss: [0, 1, 2, 0] });
+    expect(shareText(r, 1, true).split('\n').at(-1)).toBe('🟦🟨🟥🟦⬛');
+    expect(shareText(r, 1).split('\n').at(-1)).toBe('🟩🟧🟥🟩⬛');
+    // The legend under the card names the same squares, and stays plain text.
+    for (const q of ['🟦', '🟨', '🟥', '⬛']) expect(shareLegend(true)).toContain(q);
+    expect(shareLegend(true)).not.toMatch(/🟩|🟧/);
+    expect(shareLegend(false)).toBe(t('share.legend'));
   });
 
   it('copies with the clipboard, then the fallback, then asks for a manual copy', async () => {

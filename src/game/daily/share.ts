@@ -20,6 +20,19 @@ export const SHARE_MAX = 200;
 /** What the squares mean, for the card under the share text (never part of the copied text). */
 export const SHARE_LEGEND = t('share.legend');
 
+/**
+ * focus35 (panel23j-b: under deuteranopia 🟩🟧🟥 read as one colour, colour-blind mode or not).
+ * With colour-blind mode on, the row uses squares that differ in hue and brightness for every
+ * common kind of colour blindness: 🟦 dark blue, 🟨 bright yellow, 🟥 mid red. Still plain text.
+ */
+const SQUARES = { none: '🟩', one: '🟧', more: '🟥' } as const;
+const SQUARES_CB = { none: '🟦', one: '🟨', more: '🟥' } as const;
+
+/** The legend for the squares in force. */
+export function shareLegend(cb = false): string {
+  return cb ? t('share.legendCb') : SHARE_LEGEND;
+}
+
 /** The outcome in two or three words. */
 export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
   if (r.won) {
@@ -29,12 +42,17 @@ export function outcomeWords(r: Pick<DailyResult, 'won' | 'reason'>): string {
   return r.reason === 'glassEmpty' ? t('share.outcome.glassEmpty') : t('share.outcome.wrightsFell');
 }
 
-export function turnRow(r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>): string {
+export function turnRow(
+  r: Pick<DailyResult, 'turnLoss' | 'turnLimit' | 'turns'>,
+  cb = false,
+): string {
   const n = Math.min(Math.max(r.turnLimit, r.turns), 8);
+  const q = cb ? SQUARES_CB : SQUARES;
   let s = '';
   for (let i = 0; i < n; i++) {
     const lost = r.turnLoss[i];
-    s += i >= r.turns || lost === undefined ? '⬛' : lost === 0 ? '🟩' : lost === 1 ? '🟧' : '🟥';
+    s +=
+      i >= r.turns || lost === undefined ? '⬛' : lost === 0 ? q.none : lost === 1 ? q.one : q.more;
   }
   return s;
 }
@@ -46,8 +64,11 @@ export function glassRow(r: Pick<DailyResult, 'glass' | 'glassMax'>): string {
   return '🟨'.repeat(left) + '⬛'.repeat(max - left);
 }
 
-/** The share text for a squall's result. `number` is the squall number (#1 on the first day). */
-export function shareText(r: DailyResult, number: number): string {
+/**
+ * The share text for a squall's result. `number` is the squall number (#1 on the first day);
+ * `cb`, colour-blind mode, picks the colour-blind squares.
+ */
+export function shareText(r: DailyResult, number: number, cb = false): string {
   const title = number >= 1 ? t('share.title', { n: number }) : t('share.titlePlain');
   const turns = r.turnLimit > 0 ? `${r.turns}/${r.turnLimit}` : `${r.turns}`;
   const stars = starsOfResult(r);
@@ -61,7 +82,7 @@ export function shareText(r: DailyResult, number: number): string {
       saved: r.housesSaved,
       houses: r.houses,
     }),
-    turnRow(r),
+    turnRow(r, cb),
   ].join('\n');
   return text.length <= SHARE_MAX ? text : text.slice(0, SHARE_MAX);
 }

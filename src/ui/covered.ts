@@ -9,6 +9,14 @@
  * That is told apart by the cover's ancestors: one that takes taps itself and spans the whole
  * covered button is a surface laid over it (a panel host, a screen), not a neighbour that grew.
  *
+ * focus35 (panel23j-a: at Larger text the title's "🔥1" streak badge lay over "REPLAY" on the
+ * Daily button, and nothing noticed, because the badge is no control and takes no taps): a
+ * control's own words are also checked against any badge drawn over them. A badge is a shown,
+ * non-interactive element that is positioned out of the flow (absolute or fixed) and paints a
+ * box (a fill, an image or a border). One inside the control always paints over the control's
+ * own words; one outside counts only where the browser's hit test puts it above them (one that
+ * lets taps through can't be ordered that way, and is left alone).
+ *
  * It reads layout, so it is for tests and dev checks only: never per frame.
  */
 
@@ -55,6 +63,111 @@ function behindSurface(el: HTMLElement, cover: Element): boolean {
       return true;
   }
   return false;
+}
+
+/** Whether `el` paints a box of its own (a fill, an image, a border, or is an image itself). */
+function paintsBox(el: Element, cs: CSSStyleDeclaration): boolean {
+  if (el instanceof SVGElement || el instanceof HTMLImageElement) return true;
+  const fill = cs.backgroundColor;
+  const clear = fill === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(fill);
+  if (!clear || cs.backgroundImage !== 'none') return true;
+  return ['Top', 'Right', 'Bottom', 'Left'].some(
+    (side) =>
+      Number.parseFloat(cs.getPropertyValue(`border-${side.toLowerCase()}-width`)) > 0 &&
+      cs.getPropertyValue(`border-${side.toLowerCase()}-style`) !== 'none',
+  );
+}
+
+/** Whether `el` is a shown, non-interactive, out-of-flow element that paints a box (a badge). */
+function isBadge(el: HTMLElement): boolean {
+  if (el.matches(CONTROL)) return false;
+  const cs = getComputedStyle(el);
+  if (cs.position !== 'absolute' && cs.position !== 'fixed') return false;
+  if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+  if (el.closest('[hidden]') || el.getClientRects().length === 0) return false;
+  return paintsBox(el, cs);
+}
+
+/** The line boxes of `el`'s own words (not those inside a badge), shrunk 1 px a side (2 px at the top, which is the font's empty ascent). */
+function wordBoxes(el: HTMLElement, badges: HTMLElement[]): DOMRect[] {
+  const doc = el.ownerDocument;
+  const out: DOMRect[] = [];
+  const walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.textContent?.trim()) continue;
+    const parent = n.parentElement;
+    if (!parent || badges.some((b) => b.contains(parent))) continue;
+    const range = doc.createRange();
+    range.selectNodeContents(n);
+    for (const r of range.getClientRects()) {
+      if (r.width > 2 && r.height > 2)
+        out.push(new DOMRect(r.left + 1, r.top + 2, r.width - 2, r.height - 3));
+    }
+  }
+  return out;
+}
+
+const overlap = (a: DOMRect, b: DOMRect): DOMRect | null => {
+  const l = Math.max(a.left, b.left);
+  const t = Math.max(a.top, b.top);
+  const r = Math.min(a.right, b.right);
+  const btm = Math.min(a.bottom, b.bottom);
+  return r - l > 1 && btm - t > 1 ? new DOMRect(l, t, r - l, btm - t) : null;
+};
+
+/** Badges drawn over a control's words, as `name: words under badge name "text"`. */
+export function coveredWords(root: ParentNode, doc: Document = document): string[] {
+  const out: string[] = [];
+  const badges = [...root.querySelectorAll<HTMLElement>('*')].filter(isBadge);
+  if (badges.length === 0) return out;
+  for (const el of root.querySelectorAll<HTMLElement>(CONTROL)) {
+    // Behind a modal (inert) its words are meant to be covered.
+    if (!tappable(el) || el.closest('[inert]')) continue;
+    const box = el.getBoundingClientRect();
+    const mine = badges.filter((b) => el.contains(b));
+    const words = wordBoxes(el, mine);
+    let hit: string | null = null;
+    for (const badge of badges) {
+      if (badge.contains(el)) continue;
+      const inside = el.contains(badge);
+      // A box that spans the whole control is a surface laid over it (a backdrop), not a badge.
+      const b = badge.getBoundingClientRect();
+      if (
+        !inside &&
+        b.left <= box.left &&
+        b.top <= box.top &&
+        b.right >= box.right &&
+        b.bottom >= box.bottom
+      )
+        continue;
+      for (const part of badge.getClientRects()) {
+        for (const w of words) {
+          const o = overlap(w, part);
+          if (!o) continue;
+          const x = o.left + o.width / 2;
+          const y = o.top + o.height / 2;
+          if (clippedAway(el, x, y)) continue;
+          if (!inside) {
+            // Outside the control: only where the hit test puts the badge over the words.
+            const stack = doc.elementsFromPoint(x, y);
+            const over = stack.findIndex((e) => badge === e || badge.contains(e));
+            const under = stack.findIndex((e) => e === el || el.contains(e));
+            if (over < 0 || (under >= 0 && under < over)) continue;
+          }
+          hit = nameOf(badge);
+          break;
+        }
+        if (hit) break;
+      }
+      if (hit) break;
+    }
+    if (hit) {
+      const txt = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 30);
+      // copy-ok: a layout debug line for tests, never shown
+      out.push(`${nameOf(el)}: words under ${hit} "${txt}"`);
+    }
+  }
+  return out;
 }
 
 /** Covered controls under `root`, as `name: covered by name (where) "text"`. */

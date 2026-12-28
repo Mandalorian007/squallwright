@@ -51,6 +51,7 @@ export {
   outcomeWords,
   SHARE_LEGEND,
   SHARE_MAX,
+  shareLegend,
   shareText,
   turnRow,
 } from './share';

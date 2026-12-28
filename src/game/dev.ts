@@ -9,7 +9,7 @@
  */
 
 import { clippedText } from '../ui/clip';
-import { coveredButtons } from '../ui/covered';
+import { coveredButtons, coveredWords } from '../ui/covered';
 import type { SwCtx } from './engine';
 import type { DevRoutes } from './routes';
 
@@ -63,6 +63,8 @@ export function exposeOverflows(ctx: SwCtx): void {
     ...clippedText([ctx.ui.layers.hud, ctx.ui.layers.layout, ctx.ui.layers.panels]),
     // One control laid over another (fit34): what a tap on each button would really land on.
     ...coveredButtons(document),
+    // A badge drawn over a control's words (focus35): the title's streak flame over "REPLAY".
+    ...coveredWords(document),
   ];
 }
 
