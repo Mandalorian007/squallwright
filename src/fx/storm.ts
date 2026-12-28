@@ -197,6 +197,12 @@ export class Storm {
     this.hush = 1;
   }
 
+  /** feel27: the battle is won and the storm breaks: the rain stops and stays away (`snap` ends it). */
+  breakStorm(): void {
+    this.hush = 4;
+    this.surge = 0;
+  }
+
   /**
    * Strike out at sea now (bossPhase, debug): one governed flash, no double pulse. `ambient`:
    * the sky's own far-off flicker, which yields to a blow that lands inside its gap (flash.ts).

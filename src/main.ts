@@ -88,6 +88,7 @@ import {
   nextUnlock,
   revealOf,
   type UnlocksSave,
+  unlockMeter,
   unlockRows,
   unseenUnlocks,
 } from './game/unlocks';
@@ -262,14 +263,17 @@ async function main(root: HTMLElement): Promise<void> {
   };
   const schemeName = (id: string) => t(`unlocks.schemes.${id}` as CopyKey);
   /** depth24: the reward's "★ 14/15 to unlock …" line: the next unlock and the stars so far. */
+  /** feel27: the stars the last battle added to the record (the meter's fresh pips). */
+  let lastGain = 0;
   const unlockNext = () => {
     const got = totalStars();
     const u = nextUnlock(unlocks(), got);
-    if (!u) return null;
+    const m = unlockMeter(unlocks(), got, lastGain);
+    if (!u || !m) return null;
     const name = u.upgrade
       ? upgradeName(u.upgrade)
       : t('unlocks.schemeName', { name: schemeName(u.scheme ?? '') });
-    return { got, need: u.stars, name };
+    return { got, need: u.stars, name, pips: m.pips, lit: m.lit, fresh: m.fresh };
   };
   /** "New: …" for each unlock crossed and not yet revealed, then marked seen. */
   const revealUnlocks = (delay: number) => {
@@ -406,7 +410,9 @@ async function main(root: HTMLElement): Promise<void> {
       onEnded: (s, info) => {
         // pwa20: the first won battle makes the title's "Add to home screen" chip due.
         if (!devRun && s.battle?.phase === 'won') noteBattleWon();
+        const had = totalStars();
         const best = keepBest(s, !!info.daily);
+        lastGain = Math.max(0, totalStars() - had);
         // records21: lifetime counts and the local achievements.
         for (const e of battleEnds(s, info, loadContent(), SANDBOX_MAP)) noteEnd(recordsSave(), e);
         // levels21: a replay's result reads Replay / Back, with the best stars under its own.

@@ -107,6 +107,9 @@ export function mountDispatch(fx: FxCore): void {
         return;
       case 'calm':
         return;
+      case 'battleWon':
+        if (e.reason === 'shoreCleared' || e.reason === 'survived') fx.stormBreak(b);
+        return;
       case 'bossPhase':
         fx.bossPhase(e);
         return;

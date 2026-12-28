@@ -62,6 +62,9 @@ export interface FxCore {
   chainFrom: Map<number, Coord>;
   /** A "clearing" after Calm: the sun lifts for a moment. */
   clearing: number;
+  /** feel27: the storm has broken over a won shore (0 or 1), and how far the light has come up. */
+  dawn: number;
+  dawnK: number;
   /** The hero's wind-up dims the sky a breath (feel7 B1): seconds left of it, and its length. */
   dimLeft: number;
   dimLen: number;
@@ -153,6 +156,8 @@ export interface FxCore {
   tile: (e: Extract<GameEvent, { type: 'tile' }>) => void;
   // ---- weather ----
   weather: (card: Extract<GameEvent, { type: 'weather' }>['card'], b: BattleState | null) => void;
+  /** feel27: a battle won with no boss: the rain stops, the light warms, gold motes rise. */
+  stormBreak: (b: BattleState | null) => void;
   // ---- boss ----
   bossPhase: (e: Extract<GameEvent, { type: 'bossPhase' }>) => void;
   surface: (e: Extract<GameEvent, { type: 'surface' }>) => void;
