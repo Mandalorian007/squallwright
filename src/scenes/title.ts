@@ -55,6 +55,9 @@ const CSS = `
    critic, launch1): a slightly smaller face, and a wider column where the screen has room. */
 .sw-title__pair > .sw-btn { padding-top: 4px; padding-bottom: 4px; line-height: 1.05;
   white-space: nowrap; font-size: clamp(16px, 2.8vmin, 24px); letter-spacing: 0.05em; }
+/* fix29a (panel23e #4): a label too long for its half ("↻ REPETIR BORRASCA #14", 187 px in a
+   168 px button) takes two balanced lines rather than run past the border; one that fits stays one. */
+.sw-title__pair > .sw-btn { white-space: normal; text-wrap: balance; }
 @media (min-width: 700px) { .sw-title__actions { width: min(100%, 440px); } }
 /* fix26b: Larger text scales this face too (to 21-31 px), so a pair label may take two lines. */
 :root[data-sw-text] .sw-title__pair > .sw-btn { white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
@@ -226,7 +229,7 @@ export interface TitleOptions {
    * `safe`: today is played, lit. `risk`: it reaches yesterday and today is not played; the
    * flame is an ember and the line under the name says to play today. Absent or 0 days: nothing.
    */
-  streak?: { days: number; state: 'none' | 'risk' | 'safe' } | null;
+  streak?: { days: number; state: 'none' | 'risk' | 'safe'; ended?: number } | null;
   /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
   /**
@@ -301,8 +304,17 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       const streak = opts.onDaily && opts.streak && opts.streak.days > 0 ? opts.streak : null;
       const streakDays = streak ? t('hook.streak.days', { n: streak.days }) : '';
       const atRisk = streak?.state === 'risk';
-      tag.textContent = atRisk ? t('hook.streak.risk', { days: streakDays }) : (nudge ?? TAGLINE);
+      // fix29a (panel23e #5): a streak a missed day just ended says so, and to start again (until
+      // a new one starts), rather than vanish without a word.
+      const ended =
+        opts.onDaily && !streak && (opts.streak?.ended ?? 0) >= 2 ? (opts.streak?.ended ?? 0) : 0;
+      tag.textContent = atRisk
+        ? t('hook.streak.risk', { days: streakDays })
+        : ended
+          ? t('hook.streak.ended', { days: t('hook.streak.days', { n: ended }) })
+          : (nudge ?? TAGLINE);
       if (atRisk) tag.dataset.testid = 'streak-risk';
+      else if (ended) tag.dataset.testid = 'streak-ended';
       else if (nudge) tag.dataset.testid = 'next-storm';
 
       const actions = doc.createElement('div');

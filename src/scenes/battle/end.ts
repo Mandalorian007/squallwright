@@ -111,6 +111,7 @@ export function mountEnd(scene: BattleCore): void {
 
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
   scene.winHold = 0;
+  scene.resultHold = null;
   /** bossfeel15: a tap skipped the boss set-piece: go on as soon as the battle settles. */
   scene.skipFall = false;
   scene.bossWin = (s: GameState) => {
@@ -146,6 +147,29 @@ export function mountEnd(scene: BattleCore): void {
     if (scene.ended) return;
     scene.ended = true;
     scene.checkIntros(s);
+    // fix29a (panel23e #3): a won battle with its own result panel (the daily, a replay) holds
+    // it, as a run's win holds before its reward: the storm break, the "Town safe!" ribbon and
+    // the banner first. The panel then opens already chosen (a replay's Replay/Back, the
+    // daily's card), since the end is recorded in the same tick, before the next paint.
+    const stage = s.run?.stage;
+    const toRun = stage === 'reward' || (stage === 'won' && s.run?.mode === 'standard');
+    if (s.battle?.phase === 'won' && !toRun && scene.ui.openHeldResult) {
+      const left = scene.skipFall ? 0.01 : scene.bossWin(s) ? BOSS_WIN_HOLD_S : WIN_HOLD_S;
+      scene.skipFall = false;
+      scene.resultHold = {
+        left,
+        go: () => {
+          scene.ui.openHeldResult?.();
+          endBattle(s);
+        },
+      };
+      return;
+    }
+    endBattle(s);
+  }
+
+  /** The battle's end, once its result is on screen: juice, records, reports, where to go. */
+  function endBattle(s: GameState) {
     // D-032 (juice): confetti and one ping per star on a win; a soft rain on a loss. The run's
     // last battle leaves its win to the run-won screen next, which has its own confetti and
     // sting (run/flow.ts), so the climax plays once.

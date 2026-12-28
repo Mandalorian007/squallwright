@@ -1898,7 +1898,8 @@
       "nextIn": "Next storm in {h} h {m} min.",
       "risk": "Your daily streak is at {days}. Play today to keep it.",
       "ariaRisk": "Daily streak: {days}. Play today or it starts over.",
-      "ariaSafe": "Daily streak: {days}. Safe for today. Come back tomorrow."
+      "ariaSafe": "Daily streak: {days}. Safe for today. Come back tomorrow.",
+      "ended": "Streak ended at {days} — start a new one today."
     },
     "oneMore": {
       "kicker": "One more?",

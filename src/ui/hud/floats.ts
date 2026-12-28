@@ -43,6 +43,7 @@ export function mountFloats(hud: HudCore): void {
       flag(hud.banner, 'band', true);
       bs.transform = `translate(${Math.round(top.x + top.width / 2)}px, ${Math.round(top.y)}px) translateX(-50%)`;
       bs.height = `${Math.round(top.height)}px`;
+      bs.setProperty('--sw-band-h', bs.height);
       bs.maxWidth = `${Math.max(120, Math.round(top.width))}px`;
       // hud13 (audit #5): upright, the banner covers the whole help line, never half of it
       // with the words under it showing at the sides.
@@ -53,6 +54,7 @@ export function mountFloats(hud: HudCore): void {
       flag(hud.banner, 'band', false);
       bs.transform = `translate(${Math.round(r.x + r.width / 2)}px, ${Math.round(r.y + m)}px) translateX(-50%)`;
       bs.height = '';
+      bs.removeProperty('--sw-band-h');
       bs.maxWidth = `${Math.max(120, r.width - 2 * m)}px`;
     }
     placeInspect();

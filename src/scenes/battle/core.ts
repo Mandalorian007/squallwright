@@ -129,6 +129,11 @@ export interface BattleCore {
   // ---- end ----
   /** Seconds left before a won run battle moves on to the reward screen; 0 when not waiting. */
   winHold: number;
+  /**
+   * fix29a (panel23e #3): a won daily or replay holds its result panel for the same beat (s
+   * left, then `go` opens it and records the end); null when not waiting.
+   */
+  resultHold: { left: number; go: () => void } | null;
   /** bossfeel15: a tap skipped the boss set-piece: go on as soon as the battle settles. */
   skipFall: boolean;
   bossWin: (s: GameState) => boolean;

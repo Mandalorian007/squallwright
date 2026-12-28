@@ -29,31 +29,42 @@ describe('streakView (hook28)', () => {
   const today = '2026-12-20';
 
   it('no record, or an empty one, is no streak', () => {
-    expect(streakView(null, today)).toEqual({ days: 0, state: 'none', next: 1, best: 0 });
+    expect(streakView(null, today)).toEqual({ days: 0, state: 'none', next: 1, best: 0, ended: 0 });
     expect(streakView(emptyRecord(), today).state).toBe('none');
   });
 
   it('played today: safe, and tomorrow makes it one more', () => {
     const v = streakView(played(addDays(today, -2), addDays(today, -1), today), today);
-    expect(v).toEqual({ days: 3, state: 'safe', next: 4, best: 3 });
+    expect(v).toEqual({ days: 3, state: 'safe', next: 4, best: 3, ended: 0 });
   });
 
   it('played up to yesterday: at risk until today is played', () => {
     const rec = played(addDays(today, -2), addDays(today, -1));
-    expect(streakView(rec, today)).toEqual({ days: 2, state: 'risk', next: 3, best: 2 });
+    expect(streakView(rec, today)).toEqual({ days: 2, state: 'risk', next: 3, best: 2, ended: 0 });
     expect(streakView(addResult(rec, result(today)), today).state).toBe('safe');
   });
 
   it('a missed day resets the streak; the best is kept', () => {
     const rec = played(addDays(today, -4), addDays(today, -3), addDays(today, -2));
-    expect(streakView(rec, today)).toEqual({ days: 0, state: 'none', next: 1, best: 3 });
+    expect(streakView(rec, today)).toEqual({ days: 0, state: 'none', next: 1, best: 3, ended: 3 });
     // Playing after the gap starts again at 1.
     expect(streakView(addResult(rec, result(today)), today)).toEqual({
       days: 1,
       state: 'safe',
       next: 2,
       best: 3,
+      ended: 0,
     });
+  });
+
+  it('fix29a: an ended streak is told until a new one starts; a single day is not', () => {
+    // Played 3 days, missed, then an older 5-day run: the latest run is the one told.
+    const old = [-12, -11, -10, -9, -8].map((n) => addDays(today, n));
+    const rec = played(...old, addDays(today, -5), addDays(today, -4), addDays(today, -3));
+    expect(streakView(rec, today)).toMatchObject({ days: 0, ended: 3, best: 5 });
+    expect(streakView(played(addDays(today, -3)), today).ended).toBe(0);
+    // Still in time (played yesterday): nothing has ended.
+    expect(streakView(played(addDays(today, -2), addDays(today, -1)), today).ended).toBe(0);
   });
 
   it('a lost day still counts as played', () => {

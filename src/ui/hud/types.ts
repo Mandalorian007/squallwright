@@ -98,6 +98,11 @@ export interface HudSettings {
 export interface HudLayer extends UiLayer {
   /** Continue / quit from the result and pause panels, resume, and the Drowned-act speed. */
   onExtra(fn: (extra: HudExtra) => void): () => void;
+  /**
+   * fix29a: open a won battle's result panel held back for the win beat (the daily, a replay).
+   * False when nothing was held (a loss, a stand-in HUD).
+   */
+  openHeldResult?(): boolean;
   /** The end-turn forecast, shown under End turn without waiting for a tap. null hides it. */
   setForecast(preview: Preview | null): void;
   /** One line of help in the readout strip (D-014: at most one on screen). null hides it. */
