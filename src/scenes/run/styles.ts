@@ -636,7 +636,11 @@ const CARNIVAL_RUN = `
   font-size: clamp(16px, 2.4vmin, 20px); font-weight: 700; color: var(--sc-text); }
 .sw-run__heroheart { color: var(--sc-heart); font-size: 1.3em; line-height: 1; text-shadow: 0 2px 0 var(--sc-line); }
 .sw-run__heal[data-kind='healed'] { border-color: var(--sc-heal); box-shadow: 0 0 14px rgba(69, 214, 142, 0.45); }
-.sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; } /* room for the stars' pop overshoot */
+/* Room for the stars' pop overshoot and the bonus shimmer's 1.12x, net zero to the card. road29:
+   4 px let a desktop's 76 px star read 11 px over its box mid-pop at 1024x768, a spill the layout
+   guard caught or missed by timing; a phone's small stars (and its own margins below) keep 4 px. */
+.sw-run__win .sw-stars--big { margin: -4px 0; padding: 4px 14px; }
+@media (min-height: 461px) { .sw-run__win .sw-stars--big { margin-block: -10px; padding-block: 10px; } }
 .sw-run__win .sw-stars--big .sw-star { font-size: clamp(52px, 14vmin, 76px); }
 .sw-run__win .sw-star[data-on] { text-shadow: 0 3px 0 var(--sc-line), 0 0 18px rgba(243, 227, 189, 0.6); }
 /* bossfeel15: what the fight saved, in the display face (gold when every house came through). */
