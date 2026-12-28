@@ -1822,7 +1822,13 @@
       "state": {
         "pending": "Still in reach",
         "done": "Done",
-        "failed": "Missed"
+        "failed": "Missed",
+        "track": "On track: following Hint earns it",
+        "risk": "At risk: Hint plays safe"
+      },
+      "outlook": {
+        "track": "On track",
+        "risk": "At risk"
       },
       "met": "★ Bonus: {goal}",
       "missed": "Bonus missed: {goal}",

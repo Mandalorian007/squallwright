@@ -3,7 +3,7 @@
  * ghost and arrow on the board, and step 2 of a hinted move.
  */
 
-import { hintOutlook, hintPlan } from '../../game/controller';
+import { hintOutlook, hintPlan, type OutlookRun, outlookRun } from '../../game/controller';
 import { describeHint } from '../../ui/hint';
 import { findLegal, NO_SELECTION, type Selection, targetsOf, unitById } from '../battle-model';
 import type { BattleCore } from './core';
@@ -13,6 +13,9 @@ export function mountHint(scene: BattleCore): void {
   scene.showHintMarks = showHintMarks;
   scene.clearHint = clearHint;
   scene.stepTwo = stepTwo;
+  scene.warmHint = warmHint;
+  scene.hintTimes = [];
+  scene.hintWarmed = () => !!ready()?.done;
 
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   scene.hintOn = false;
@@ -45,10 +48,77 @@ export function mountHint(scene: BattleCore): void {
     const turn = scene.state().battle?.turn ?? -1;
     if (turn !== lookedAt) {
       lookedAt = turn;
-      outlook = hintOutlook(scene.rules, scene.state(), scene.hintAfter);
+      const r = ready();
+      if (r) {
+        // gap33b: read ahead in idle time; finish what is left (the same steps, the same answer).
+        while (!r.step());
+        outlook = r.result;
+      } else outlook = hintOutlook(scene.rules, scene.state(), scene.hintAfter);
     }
     return outlook;
   };
+
+  // ---- reading ahead (gap33b) ------------------------------------------------------------------
+
+  /**
+   * gap33b: the first Hint tap of a turn read the outlook (a playout of up to 90 plans) and its
+   * own plan on the spot: 50-80 ms on a desktop. The scene now reads both ahead, in idle time
+   * once a playback settles, one plan per slice, for exactly the state and the plan in hand
+   * (`scene.state()`, `scene.hintAfter`). The answer does not depend on when or how fast it ran:
+   * the run is the very loop `hintOutlook` runs, counted in plans. Any change of state or plan
+   * drops it (the tap then reads on the spot, as before). The bonus pill's outlook tag reads it too.
+   */
+  let warm: OutlookRun | null = null;
+  let idleId: number | null = null;
+  const idle: (cb: (d: { timeRemaining(): number }) => void) => number =
+    typeof requestIdleCallback === 'function'
+      ? (cb) => requestIdleCallback(cb, { timeout: 250 })
+      : (cb) => setTimeout(() => cb({ timeRemaining: () => 8 }), 16) as unknown as number;
+  const unidle = (id: number): void => {
+    if (typeof cancelIdleCallback === 'function') cancelIdleCallback(id);
+    else clearTimeout(id);
+  };
+  scene.offs.push(() => {
+    if (idleId !== null) unidle(idleId);
+    idleId = null;
+    warm = null;
+  });
+  /** The read-ahead run for the state and plan in hand, or null. */
+  function ready(): OutlookRun | null {
+    const r = warm;
+    return r && r.state === scene.state() && r.prev === scene.hintAfter ? r : null;
+  }
+  const warmable = (): boolean => {
+    const b = scene.state().battle;
+    return !!b && b.phase === 'player' && b.difficulty !== 'tempest' && !scene.ended;
+  };
+  /** Called each frame the queue is idle: start a run for a new state; cheap otherwise. */
+  function warmHint(): void {
+    if (!warmable()) {
+      scene.ui.setBonusOutlook?.(null);
+      return;
+    }
+    let r = ready();
+    if (!r) {
+      r = warm = outlookRun(scene.rules, scene.state(), scene.hintAfter);
+      if (r.done) tell(r);
+    }
+    if (!r.done && idleId === null) idleId = idle(slice);
+  }
+  function slice(d: { timeRemaining(): number }): void {
+    idleId = null;
+    const r = ready();
+    if (!r || r.done || scene.queue.busy) return;
+    // One plan at least, then more while the frame has room (a plan is a few ms at most).
+    do r.step();
+    while (!r.done && d.timeRemaining() > 6);
+    if (r.done) tell(r);
+    else idleId = idle(slice);
+  }
+  /** The pill's tag: where following the Hint leads the goal from here. */
+  function tell(r: OutlookRun): void {
+    scene.ui.setBonusOutlook?.(r.result === true ? 'risk' : r.result === false ? 'track' : null);
+  }
 
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
@@ -67,7 +137,14 @@ export function mountHint(scene: BattleCore): void {
     const t0 = scene.now();
     // truth18 (casual 20/21: "Tap Osric…" up top, "Try Wren" from Hint): while a tutorial line
     // teaches one hero, the Hint plans for that hero, so the two never point different ways.
-    const plan = hintPlan(scene.rules, scene.state(), scene.hintAfter, cueHero());
+    // gap33b: with no such line, the read-ahead's first plan is this very plan (same state, same
+    // `prev`, no hero): taken as is.
+    const only = cueHero();
+    const r = only ? null : ready();
+    const plan =
+      r && r.first !== undefined
+        ? r.first
+        : hintPlan(scene.rules, scene.state(), scene.hintAfter, only);
     scene.hintShown = plan;
     // flow15: the first tap rings the hero; the second (or a tap with that hero already picked,
     // or step 2 of a hinted move) shows where. It never arms: the player taps and confirms.
@@ -77,7 +154,7 @@ export function mountHint(scene: BattleCore): void {
     scene.hintHero = hero ?? null;
     let out = false;
     let back = false;
-    if (plan?.kind === 'step' && stage === 1 && !cueHero()) {
+    if (plan?.kind === 'step' && stage === 1 && !only) {
       const o = look();
       // No reading (the playout ran out of plans, or did not win): the planner's own "no safe
       // way", said once.
@@ -117,6 +194,10 @@ export function mountHint(scene: BattleCore): void {
     // refused tap's note does), so the words and the ghost show together.
     if (scene.sel.armed) scene.ui.sayNote?.(focus.text);
     scene.audio.cue('select');
+    if (import.meta.env.DEV) {
+      scene.hintTimes.push(scene.now() - t0);
+      if (scene.hintTimes.length > 50) scene.hintTimes.shift();
+    }
     if (import.meta.env.DEV && scene.now() - t0 > 50)
       console.warn(`[sw:hint] suggestion took ${Math.round(scene.now() - t0)} ms`);
   }

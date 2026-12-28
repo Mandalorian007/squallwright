@@ -115,6 +115,12 @@ export interface BattleCore {
   showHintMarks: (plan: ReturnType<typeof hintPlan> | null) => void;
   clearHint: () => void;
   stepTwo: () => void;
+  /** gap33b: read the Hint's plan and ★ outlook ahead in idle time (each idle frame; cheap). */
+  warmHint: () => void;
+  /** gap33b (dev): how long each Hint tap took, ms (the last 50). */
+  hintTimes: number[];
+  /** gap33b (probe): the read-ahead for the state in hand has finished. */
+  hintWarmed: () => boolean;
   // ---- tutorial ----
   /** refine2 (words5): a card the first time each kind of Drowned or boss is on the board. */
   intros: Intros | null;

@@ -140,6 +140,13 @@ export interface HudLayer extends UiLayer {
    */
   sayNote?(text: string): void;
   /**
+   * gap33b (PM: the ★ outlook should not need a Hint tap): where following the Hint leads the
+   * pending bonus goal, read by the scene in idle time. `track`: it earns the ★; `risk`: it wins
+   * without it; null: unknown or nothing to say. The pill shows it as a short tag ("On track",
+   * "At risk") and a polite live line says each change once.
+   */
+  setBonusOutlook?(outlook: 'track' | 'risk' | null): void;
+  /**
    * The Drowned-act speed (1 or 2), as saved. Read it once at battle start; the pause panel
    * raises `{ kind: 'speed' }` when the player changes it (already saved by then).
    */

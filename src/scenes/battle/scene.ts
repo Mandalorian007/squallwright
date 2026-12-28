@@ -99,6 +99,8 @@ export function mountScene(scene: BattleCore): void {
     paused: () => scene.paused,
     selection: () => scene.sel,
     hinted: () => scene.hintShown?.action ?? null,
+    hintTimes: () => [...scene.hintTimes],
+    hintWarmed: () => scene.hintWarmed(),
     screenOf(x, y) {
       const r = scene.canvas.getBoundingClientRect();
       const p = scene.render.toScreen(x, y);

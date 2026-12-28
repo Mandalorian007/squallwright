@@ -1309,24 +1309,78 @@ export function hintOutlook(
   state: GameState,
   prev: HintPlan | null = null,
 ): boolean | null {
-  if (state.battle?.phase !== 'player' || !counting(state.battle)) return null;
+  const run = outlookRun(rules, state, prev);
+  while (!run.step());
+  return run.result;
+}
+
+/**
+ * gap33b: `hintOutlook` one plan at a time, so the battle scene can read it ahead in idle time
+ * (after the Drowned turn, before the first Hint tap) and the tap finds it done. The steps are
+ * the very loop `hintOutlook` runs, counted in plans: however it is sliced, the answer is the
+ * same. `first` is the plan for `state` itself (with `prev`), the one a Hint tap there shows.
+ */
+export interface OutlookRun {
+  readonly state: GameState;
+  readonly prev: HintPlan | null;
+  /** Take one step (one plan or one End turn); true once the answer is known. */
+  step(): boolean;
+  readonly done: boolean;
+  /** The answer once `done` (see `hintOutlook`). */
+  readonly result: boolean | null;
+  /** The plan for `state` with `prev`, once the first step has run (undefined before). */
+  readonly first: HintPlan | null | undefined;
+}
+
+export function outlookRun(
+  rules: RulesApi,
+  state: GameState,
+  prev: HintPlan | null = null,
+): OutlookRun {
   let s = state;
   let last = prev;
-  for (let n = 0; n < OUTLOOK_PLANS; n++) {
-    const b = s.battle;
-    if (!b || b.phase === 'lost') return null;
-    if (b.phase === 'won') return bonusChip(b) !== 'done';
-    if (b.phase !== 'player') return null;
-    const plan = hintPlan(rules, s, last);
-    if (plan?.kind === 'step' && plan.action) {
-      last = plan;
-      s = rules.applyAction(s, plan.action).state;
-      continue;
-    }
-    const end = rules.legalActions(s).find((a) => a.type === 'endTurn');
-    if (!end) return null;
-    last = null;
-    s = rules.applyAction(s, end).state;
-  }
-  return null;
+  let n = 0;
+  let done = false;
+  let result: boolean | null = null;
+  let first: HintPlan | null | undefined;
+  const finish = (r: boolean | null): boolean => {
+    done = true;
+    result = r;
+    return true;
+  };
+  if (state.battle?.phase !== 'player' || !counting(state.battle)) finish(null);
+  return {
+    state,
+    prev,
+    get done() {
+      return done;
+    },
+    get result() {
+      return result;
+    },
+    get first() {
+      return first;
+    },
+    step(): boolean {
+      if (done) return true;
+      if (n >= OUTLOOK_PLANS) return finish(null);
+      n++;
+      const b = s.battle;
+      if (!b || b.phase === 'lost') return finish(null);
+      if (b.phase === 'won') return finish(bonusChip(b) !== 'done');
+      if (b.phase !== 'player') return finish(null);
+      const plan = hintPlan(rules, s, last);
+      if (first === undefined) first = plan;
+      if (plan?.kind === 'step' && plan.action) {
+        last = plan;
+        s = rules.applyAction(s, plan.action).state;
+      } else {
+        const end = rules.legalActions(s).find((a) => a.type === 'endTurn');
+        if (!end) return finish(null);
+        last = null;
+        s = rules.applyAction(s, end).state;
+      }
+      return n >= OUTLOOK_PLANS ? finish(null) : false;
+    },
+  };
 }

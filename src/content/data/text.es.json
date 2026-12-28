@@ -1806,7 +1806,13 @@
       "state": {
         "pending": "Aún posible",
         "done": "Hecho",
-        "failed": "Fallado"
+        "failed": "Fallado",
+        "track": "En camino: sigue la Pista y es tuya",
+        "risk": "En riesgo: Pista no arriesga"
+      },
+      "outlook": {
+        "track": "En camino",
+        "risk": "En riesgo"
       },
       "met": "★ Bonus: {goal}",
       "missed": "Bonus fallado: {goal}",

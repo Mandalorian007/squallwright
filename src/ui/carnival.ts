@@ -663,6 +663,15 @@ ${PL} .sw-bonus-card { top: calc(env(safe-area-inset-top, 0px) + 52px); left: au
 .sw-turn__bonusmiss { flex: 0 0 auto; margin-left: 3px; padding: 0 5px; border-radius: 999px;
   background: rgba(190, 74, 58, 0.9); color: #fff4ea; font-size: 0.85em; font-weight: 900; line-height: 1.35; }
 .sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { color: rgba(221, 210, 179, 0.85); }
+/* gap33b (PM: the ★ outlook without a Hint tap): a pending goal's tag in the same slot says where
+   following the Hint leads it: "On track" (green) or "At risk" (amber). Dark ink on both. */
+.sw-turn__bonus[data-outlook="track"] .sw-turn__bonusmiss { background: var(--sc-heal); color: var(--sc-ink); }
+.sw-turn__bonus[data-outlook="risk"] .sw-turn__bonusmiss { background: var(--sc-gold); color: var(--sc-ink); }
+/* Upright, the tag takes the goal's name's place (the count stays: "★ 0/2 At risk"), so the turn
+   box is no wider than with the name and the weather card keeps its room at 360 px and at Larger
+   text. The bonus card (a tap) and the aria label still name the goal. */
+${PP} .sw-turn__bonus[data-state="pending"][data-outlook] .sw-turn__bonuslabel { display: none; }
+${PP} .sw-turn__bonus[data-state="pending"][data-outlook] .sw-turn__bonusnum:not(:empty) { display: inline; margin-left: 1px; }
 ${PL} .sw-turn { position: relative; }
 ${PL} .sw-turn__bonus { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
   margin: 0; font-size: 12px; padding: 3px 8px 3px 6px; background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92));

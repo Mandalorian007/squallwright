@@ -116,12 +116,17 @@ export function mountRender(hud: HudCore): void {
     if (state === null) hud.bonusCard?.close();
     const was = hud.bonusWas;
     hud.bonusWas = state;
+    // gap33b: the Hint's ★ outlook, while the goal is still to play for.
+    const outlook = state === 'pending' ? hud.bonusOutlook : null;
+    sayOutlook(outlook);
     if (state === null || !b.bonus) {
       attr(chip, 'data-state', null);
+      attr(chip, 'data-outlook', null);
       return;
     }
     if (was === 'pending' && state === 'done') stampBonus(b.phase === 'won');
     attr(chip, 'data-state', state);
+    attr(chip, 'data-outlook', outlook);
     attr(chip, 'data-tone', state === 'done' ? 'good' : state === 'failed' ? 'bad' : null);
     // Desktop says the goal ("Chasm drop 1/2"); portrait's narrow box keeps the ★, the count and
     // the ✓/✕ (the label goes, the calm turn's line and the aria label name the goal).
@@ -142,14 +147,35 @@ export function mountRender(hud: HudCore): void {
     text(chip.children[0] as HTMLElement, full);
     text(chip.children[1] as HTMLElement, counted ? `${Math.min(b.bonus.count, n)}/${n}` : '');
     // fix26b (panel23d #6): a miss says so in a word ("Missed") instead of a struck-through ✕.
-    text(chip.children[2] as HTMLElement, state === 'failed' ? t('battle.bonus.state.failed') : '');
+    // gap33b: a pending goal's tag says where following the Hint leads ("On track", "At risk").
+    text(
+      chip.children[2] as HTMLElement,
+      state === 'failed'
+        ? t('battle.bonus.state.failed')
+        : outlook
+          ? t(`battle.bonus.outlook.${outlook}`)
+          : '',
+    );
     const label = t('battle.bonus.aria', {
       goal: bonusLine(b.bonus),
-      state: t(`battle.bonus.state.${state}`),
+      state: t(`battle.bonus.state.${outlook ?? state}`),
     });
     attr(chip, 'aria-label', label);
     attr(chip, 'title', label);
     hud.bonusCard?.refresh();
+  }
+
+  /**
+   * gap33b: say the ★ outlook on the polite live line when it changes, once: the first reading
+   * of a battle is said only when it is a risk (an "On track" at the start is the quiet default),
+   * and a re-render with the same reading says nothing. Unknown (null) keeps the last words.
+   */
+  function sayOutlook(o: 'track' | 'risk' | null): void {
+    const said = hud.bonusSaid;
+    if (o === null || o === said) return;
+    hud.bonusSaid = o;
+    if (said === null && o === 'track') return;
+    text(hud.bonusSay, `★ ${t(`battle.bonus.state.${o}`)}`);
   }
 
   /**
