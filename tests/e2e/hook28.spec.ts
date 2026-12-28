@@ -386,7 +386,10 @@ test.describe("Gust's first fall", () => {
     await seeded(page, DEV_URL, {});
     let cast: Action | null = null;
     for (const map of ['the-spit', 'sluice', 'the-cut', 'blowhole']) {
-      await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=hook28`);
+      // flake30: a fresh save from the title, so the last map's battle (still being fought)
+      // does not resume in place of this one.
+      await seeded(page, DEV_URL, {});
+      await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=28`);
       await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
       await page.waitForFunction(
         () => {

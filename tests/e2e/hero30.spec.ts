@@ -15,7 +15,16 @@ import type { Page } from '@playwright/test';
 import { setActiveLocale } from '../../src/content/locale';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { abilityName, boot, copy, DEV_URL, frames, heroName, tapTile } from './helpers';
+import {
+  abilityName,
+  boot,
+  copy,
+  copyPattern,
+  DEV_URL,
+  frames,
+  heroName,
+  tapTile,
+} from './helpers';
 
 interface Rect {
   x: number;
@@ -85,11 +94,22 @@ async function clear(page: Page): Promise<void> {
   await idle(page);
 }
 
-/** A player past the tutorial, in a battle of `map`. */
+/**
+ * The battles' seed. flake30: it must be a whole number. The dev route dropped the old word seed
+ * (hero30), so every boot drew a fresh `run-<time>` seed, a different board each run (the Wren
+ * sink search found none on some of them). scripts/e2e-seeds.test.ts keeps it that way.
+ */
+const SEED = 2;
+
+/**
+ * A player past the tutorial, in a fresh battle of `map`. The run save is wiped first: a battle
+ * still being fought resumes on the next boot whatever `?map=` asks for (battle/save.ts).
+ */
 async function battle(page: Page, map: string, query = ''): Promise<void> {
   await boot(page, DEV_URL);
   await page.evaluate(() => {
     const env = (d: unknown) => JSON.stringify({ v: 1, t: 0, d });
+    localStorage.clear();
     localStorage.setItem(
       'thunderclap:squallwright:tutorial',
       env({
@@ -99,7 +119,7 @@ async function battle(page: Page, map: string, query = ''): Promise<void> {
       }),
     );
   });
-  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=hero30${query}`);
+  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=${SEED}${query}`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
   await clear(page);
@@ -166,14 +186,13 @@ async function until(page: Page, hero: Hero, kind: Setup['kind']): Promise<Setup
   return [];
 }
 
-/** The first battle, of a few, in which `hero` gets a set-up of `kind` in its opening turns. */
+/**
+ * flake30: one fixed battle (map and seed) in which `hero` gets a set-up of `kind` in its opening
+ * turns (weir: Wren's Bolt sinks a beetle on turn 2; sluice: Hesper's Rime guards a house).
+ */
 async function seek(page: Page, hero: Hero, kind: Setup['kind'], query = ''): Promise<Setup[]> {
-  for (const map of ['weir', 'reedbeds', 'millrace', 'the-cut', 'sluice']) {
-    await battle(page, map, query);
-    const all = await until(page, hero, kind);
-    if (all.length > 0) return all;
-  }
-  return [];
+  await battle(page, hero === 'wren' ? 'weir' : 'sluice', query);
+  return until(page, hero, kind);
 }
 
 function sinkLine(setups: readonly Setup[]): string {
@@ -320,15 +339,26 @@ test.describe('landscape', () => {
   });
 });
 
-/** The second Hint tap ("Tap Hint again to see where"), once the button takes one again. */
-async function again(page: Page): Promise<void> {
+/**
+ * The Hint's taps (flow15): the first rings the hero ("… Tap Hint again to see where") and the
+ * second shows where; with that hero already picked, the first shows where. The pin stands on the
+ * next painted frame. flake30: a fast second tap is never lost in the game; the old retry loop
+ * read the pin before the board had painted it, so it tapped again (and waited 450 ms first).
+ */
+async function hintTwice(page: Page): Promise<void> {
   const pin = page.getByTestId('hint-pin');
-  for (let i = 0; i < 4; i++) {
-    await page.waitForTimeout(450);
-    await page.locator('.sw-ctl__hint').tap();
-    await frames(page);
-    if (await pin.isVisible()) return;
-  }
+  const btn = page.locator('.sw-ctl__hint');
+  const ring = copyPattern('hint.try', {}, { anchor: true });
+  await btn.tap();
+  // The tap's answer: the "try" line (step 1) or the pin (step 2), whichever the game gave.
+  await expect
+    .poll(async () => (await pin.isVisible()) || ring.test((await help(page).textContent()) ?? ''))
+    .toBe(true);
+  if (await pin.isVisible()) return;
+  await expect(pin).toBeHidden();
+  await btn.tap();
+  await expect(help(page)).not.toHaveText(ring);
+  await expect(pin).toBeVisible();
 }
 
 test('Hint: the target wears a pin above the plates and tags', async ({ page }) => {
@@ -337,10 +367,7 @@ test('Hint: the target wears a pin above the plates and tags', async ({ page }) 
   await endTurn(page);
   // The first tap rings the hero, the second shows where (flow15).
   const pin = page.getByTestId('hint-pin');
-  await page.locator('.sw-ctl__hint').tap();
-  await frames(page);
-  await expect(pin).toBeHidden();
-  await again(page);
+  await hintTwice(page);
   const hinted = await page.evaluate(() => (window as unknown as Win).__sw.battle!.hinted());
   expect(hinted).not.toBeNull();
   await expect(pin).toBeVisible();
@@ -394,9 +421,7 @@ test.describe('es, reduced motion', () => {
     await expect(help(page)).toHaveText(sinkLine(sinks));
     expect(await page.evaluate(() => (window as unknown as Win).__swOverflows())).toEqual([]);
     await snap(page, '08-es-wren-gold-390x844');
-    await page.locator('.sw-ctl__hint').tap();
-    await frames(page);
-    await again(page);
+    await hintTwice(page);
     const pin = page.getByTestId('hint-pin');
     await expect(pin).toBeVisible();
     expect(await pin.evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
