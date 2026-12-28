@@ -123,6 +123,10 @@ describe('hintPlan', () => {
               s = rules.applyAction(s, plan.action!).state;
               continue;
             }
+            // daily31: a turn ended on purpose, with a Drowned left standing for the bonus
+            // goal, is no idle "End turn" (hint32: needles/a reaches one now that the calm turn
+            // closes in on the spawn marks).
+            if (plan.route === 'hold') break;
             checked++;
             expect(freeHit(s), `${map}/${seed} turn ${turn + 1}: ${plan.kind}`).toBeNull();
             break;

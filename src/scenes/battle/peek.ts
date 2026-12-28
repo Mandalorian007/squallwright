@@ -86,6 +86,14 @@ export function mountPeek(scene: BattleCore): void {
         out.push({ x: c.px - half, y: c.py - half * 0.6, w: 2 * half, h: half * 1.2 });
       }
     }
+    // hint32 (panel23h-a #4: a "Kills ⚠ Wren −1" chip lay over the tile the Hint pointed at):
+    // the Hint's pin and its tile, counted twice like a threat: a chip steps aside from them
+    // before anything else it could cover.
+    const pin = scene.hintUnit !== null ? scene.render.hintRect?.() : null;
+    if (pin) {
+      const box = { x: pin.x, y: pin.y, w: pin.w, h: pin.h };
+      out.push(box, box);
+    }
     return out;
   };
   /**

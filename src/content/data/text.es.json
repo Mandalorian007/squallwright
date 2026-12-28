@@ -1083,7 +1083,8 @@
     "pickHero": "{tap} un héroe para elegirlo.",
     "confirmTo": "Toca Confirmar, o la casilla otra vez, para {verb}.",
     "glowing": "{tap} la casilla brillante para moverte ahí.",
-    "noTarget": "{who} no tiene objetivo ahí.",
+    "setEnd": "{who} está en su puesto. Termina el turno o usa otro héroe.",
+    "setLast": "{who} está en su puesto. Toca Fin del turno.",
     "costlyHere": "Desde aquí, {who} también golpearía una casa.",
     "undoOr": "{lead} Deshacer, o {tap} a {who}.",
     "undoPick": "{lead} Deshacer, o elige otro héroe.",
@@ -1137,6 +1138,9 @@
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
     "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
     "costsHouse": "{n, plural, one {Cuesta una casa.} other {Cuesta # casas.}}",
+    "costsHero": "{who} −{n}.",
+    "costsHeroes": "Héroes −{n}.",
+    "costsBoth": "Casa −{n}, {hero}",
     "win": "¡Gana la batalla!",
     "winBonus": "¡Gana con el bonus ★!",
     "winNoBonus": "Gana, pero sin bonus ★.",
@@ -1156,6 +1160,7 @@
     "endTurn": "{head} Toca Fin del turno.",
     "try": "Prueba con {who}. Toca Pista otra vez para ver dónde.",
     "tryOut": "Prueba con {who}. ★ pide {need}: Pista no arriesga.",
+    "tryBack": "Prueba con {who}. ★ otra vez posible: sigue la Pista.",
     "need": {
       "multiKill": "baja doble",
       "weatherKill": "el clima",
@@ -1171,7 +1176,7 @@
     "approach": "Mueve a {who} a la flecha para acercarte.",
     "move": "Mueve a {who} a la flecha.",
     "moveThen": "Mueve a {who} a la flecha y luego {ability}.",
-    "moveThenShort": "Mueve a {who} y luego {ability}.",
+    "moveThenShort": "{who} a la flecha y luego {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {

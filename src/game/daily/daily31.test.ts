@@ -74,11 +74,14 @@ describe('daily31: the Hint plans toward the daily bonus goal', () => {
   const stars = (a: Played[], from: number, to: number) =>
     a.slice(from, to).filter((p) => p.star).length;
 
-  it('earns the bonus on more of the 24 dailies from 12-21 (10 before), and the 7 after', () => {
-    expect(stars(plain, 0, 24)).toBe(10);
-    expect(stars(routed, 0, 24)).toBeGreaterThanOrEqual(13);
-    expect(stars(plain, 24, 31)).toBe(2);
-    expect(stars(routed, 24, 31)).toBeGreaterThanOrEqual(2);
+  // hint32: the counts moved when the calm turn's "close in" began to head for the spawn marks
+  // (it used to take whichever legal move came last). Plain 10 → 11 and 2 → 3; routed 13 → 14
+  // and 2 → 4.
+  it('earns the bonus on more of the 24 dailies from 12-21 (11 plain), and the 7 after', () => {
+    expect(stars(plain, 0, 24)).toBe(11);
+    expect(stars(routed, 0, 24)).toBeGreaterThanOrEqual(14);
+    expect(stars(plain, 24, 31)).toBe(3);
+    expect(stars(routed, 24, 31)).toBeGreaterThanOrEqual(4);
   });
 
   it('never pays for the star: no daily of the 31 ends with more houses hit, a hero down or a loss', () => {
@@ -93,14 +96,26 @@ describe('daily31: the Hint plans toward the daily bonus goal', () => {
     });
   });
 
-  it('skating-pond 12-25 (two bump kills) and hook-gully 12-27 (a crush) are now won with the ★', () => {
-    expect(plain[4]?.star).toBe(false);
+  it('skating-pond 12-25 keeps the house a pair of heroes would have traded for the bump (hint32)', () => {
+    // The pair route weighed a hero's scratch like a house: Hesper iced a far raker for the bump
+    // while the one at the houses walked in. Now a pair, too, may leave the town no worse.
     expect(routed[4]?.star).toBe(true);
-    expect(plain[6]?.star).toBe(false);
-    expect(routed[6]?.star).toBe(true);
-    // Hook-gully: the Hint ends a turn with the beetle left standing for the crush.
-    expect(routed[6]?.plans.some((p) => p.kind === 'safe' && p.route === 'hold')).toBe(true);
-    expect(routed[4]?.plans.some((p) => p.route === 'setup' || p.route === 'keeps')).toBe(true);
+    expect(routed[4]?.houses).toBe(0);
+  });
+
+  it('ice-road 12-26 (a chasm drop) and hook-gully 01-10 (a crush) are won with the ★ only by planning', () => {
+    for (const i of [5, 20]) {
+      expect(plain[i]?.star, DAYS[i]).toBe(false);
+      expect(routed[i]?.star, DAYS[i]).toBe(true);
+      expect(
+        routed[i]?.plans.some((p) => p.route),
+        DAYS[i],
+      ).toBe(true);
+    }
+    // Somewhere in the month the Hint ends a turn with a Drowned left standing for the goal.
+    expect(routed.some((d) => d.plans.some((p) => p.kind === 'safe' && p.route === 'hold'))).toBe(
+      true,
+    );
   });
 
   it('says so when it sees no safe way to the goal, and never on a goal no kill counts toward', () => {

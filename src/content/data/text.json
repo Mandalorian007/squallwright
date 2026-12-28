@@ -1099,7 +1099,8 @@
     "pickHero": "{tap} a hero to pick them.",
     "confirmTo": "Tap Confirm, or the tile again, to {verb}.",
     "glowing": "{tap} the glowing tile to move there.",
-    "noTarget": "{who} has no target there.",
+    "setEnd": "{who} is set. End turn or use another hero.",
+    "setLast": "{who} is set. Tap End turn.",
     "costlyHere": "From here, {who} would also hit a house.",
     "undoOr": "{lead} Undo, or {tap} {who}.",
     "undoPick": "{lead} Undo, or pick another hero.",
@@ -1153,6 +1154,9 @@
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
     "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "costsHouse": "{n, plural, one {Costs a house.} other {Costs # houses.}}",
+    "costsHero": "{who} −{n}.",
+    "costsHeroes": "Heroes −{n}.",
+    "costsBoth": "House −{n}, {hero}",
     "win": "Wins the battle!",
     "winBonus": "Wins with the bonus ★!",
     "winNoBonus": "Wins, but no bonus ★.",
@@ -1172,6 +1176,7 @@
     "endTurn": "{head} Tap End turn.",
     "try": "Try {who}. Tap Hint again to see where.",
     "tryOut": "Try {who}. ★ needs {need}: Hint plays safe.",
+    "tryBack": "Try {who}. ★ is back in reach: follow Hint.",
     "need": {
       "multiKill": "a double kill",
       "weatherKill": "a weather kill",
@@ -1187,7 +1192,7 @@
     "approach": "Move {who} to the arrow to close in.",
     "move": "Move {who} to the arrow.",
     "moveThen": "Move {who} to the arrow, then {ability}.",
-    "moveThenShort": "Move {who} there, then {ability}.",
+    "moveThenShort": "{who} to the arrow, then {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {

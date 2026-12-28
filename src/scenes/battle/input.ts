@@ -163,10 +163,21 @@ export function mountInput(scene: BattleCore): void {
     }
     // A second tap where the first one armed confirms it, even if the camera has eased under the
     // finger since (the select zoom) and the point now lands on the next tile.
+    // hint32 (panel23h-a #4: ten taps under the Hint's pin aimed the beetle beside it, through
+    // its "Kills" chip): a tap on the pin or inside its tile's diamond means the hinted tile.
+    // No chip over it takes the tap, and no step armed a finger's width away is confirmed by it.
+    const onHint = scene.hintUnit !== null && pick !== null && !!scene.render.hintHit?.(px, py);
+    const armedThere =
+      !!scene.sel.armed &&
+      'x' in scene.sel.armed &&
+      pick !== null &&
+      scene.sel.armed.x === pick.x &&
+      scene.sel.armed.y === pick.y;
     const again =
       kind !== 'mouse' &&
       scene.sel.armed &&
       scene.armedAt &&
+      (!onHint || armedThere) &&
       Math.hypot(px - scene.armedAt.px, py - scene.armedAt.py) <= 24;
     const r: TapResult = again
       ? { kind: 'dispatch', action: scene.sel.armed!, sel: selectionAfter(scene.sel.armed!) }
@@ -182,7 +193,7 @@ export function mountInput(scene: BattleCore): void {
           // hero30 (panel23f-a #3): so is a tap on the body of a Drowned the hit reaches without
           // being aimed at it (a Bolt through water): it means that hit, not "only goes straight".
           scene.sel.unit !== null && !scene.sel.armed
-            ? (scene.peekChips?.hit(px, py) ?? through(pick))
+            ? ((onHint ? null : scene.peekChips?.hit(px, py)) ?? through(pick))
             : null,
         );
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is

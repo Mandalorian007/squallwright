@@ -232,13 +232,14 @@ describe('truth15: a move never silently spends the action (critic 10z)', () => 
           const acts = legal.some((a) => a.type === 'ability' && a.unit === m.unit);
           const sel: Selection = { unit: m.unit, ability: null, armed: null };
           const line = flowHint(after, legal, sel, 'touch', (a) => a) ?? '';
-          // "<hero> has no target there. Undo, …"
-          const none = escapeRe(t('model.noTarget', { who: '' }).trim());
+          // hint32: "<hero> is set. …", never a scold or "Undo" (the button says that).
+          const set = escapeRe(t('model.setLast', { who: '' }).split('.')[0]!.trim());
           const undo = escapeRe(t('model.undoPick', { lead: '' }).trim().split(',')[0]!);
           if (acts) {
-            expect(line).not.toMatch(new RegExp(none));
+            expect(line).not.toMatch(new RegExp(`^\\S+ ${set}`));
           } else {
-            expect(line).toMatch(new RegExp(`^\\S+ ${none} ${undo}`));
+            expect(line).toMatch(new RegExp(`^\\S+ ${set}\\.`));
+            expect(line).not.toMatch(new RegExp(undo));
             // And the rules still let them act after moving, had they a target (R-0.2).
             expect(after.battle!.units.find((u) => u.id === m.unit)?.acted).toBe(false);
             found++;

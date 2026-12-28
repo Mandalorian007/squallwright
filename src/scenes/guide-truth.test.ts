@@ -229,8 +229,11 @@ describe('guide truth: the command line names only heroes who can help', () => {
                 undefined,
                 truth,
               ) ?? '';
-            const none = escapeRe(t('model.noTarget', { who: nameOf(m.unit) }));
-            expect(line, map).toMatch(new RegExp(`^${none} ${UNDO}`));
+            // hint32 (panel23h-a #1): no scold and no "Undo" after a plain move; the hero "is
+            // set", and the line says what comes next.
+            const set = escapeRe(t('model.setLast', { who: nameOf(m.unit) }).split('.')[0]!);
+            expect(line, map).toMatch(new RegExp(`^${set}\\. \\S`));
+            expect(line, map).not.toMatch(new RegExp(UNDO));
             expect(wordCount(line)).toBeLessThanOrEqual(10);
           }
           found++;
@@ -275,8 +278,6 @@ describe('fix23a: the banner agrees with a "Kills, hits house" tag (panel23 bug 
                   costlyHere: (u: UnitId) => reachesFoeAtACost(rules, after, u),
                 },
               ) ?? '';
-            const none = escapeRe(t('model.noTarget', { who: nameOf(m.unit) }));
-            expect(line, map).not.toMatch(new RegExp(none));
             expect(line, map).toContain(t('model.costlyHere', { who: nameOf(m.unit) }));
             expect(wordCount(line)).toBeLessThanOrEqual(14);
             found++;

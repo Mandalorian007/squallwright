@@ -62,6 +62,8 @@ export interface HintPlan {
   route?: 'setup' | 'keeps' | 'hold';
   /** daily31: the goal is open and the Hint sees no safe way to it: it says so, once. */
   bonusOut?: boolean;
+  /** hint32: the Hint said so, and the goal has come back into reach: it says that, once. */
+  bonusBack?: boolean;
 }
 
 /**
@@ -348,7 +350,11 @@ export function describeHint(
     // not left for the last turn's "Wins, no ★".
     const need = plan.bonusOut ? NEED[state.battle.bonus?.kind ?? ''] : null;
     return {
-      text: need ? t('hint.tryOut', { who, need }) : t('hint.try', { who }),
+      text: need
+        ? t('hint.tryOut', { who, need })
+        : plan.bonusBack
+          ? t('hint.tryBack', { who })
+          : t('hint.try', { who }),
       unit: a.unit,
       tiles: [],
       select: { unit: a.unit, ability: null, armed: null },
@@ -424,9 +430,22 @@ function short(lines: readonly string[], plan: HintPlan): string {
   // and the line only said what it saved): a line whose own steps hit a house says so, and that
   // price is never the part dropped to fit.
   const g = plan.gain;
-  const price = g && !g.win && g.housesHit > 0 ? t('hint.costsHouse', { n: g.housesHit }) : '';
+  // hint32 (panel23h-b: on B3 T2 "Bolt the lit tile. Saves a house." hit Osric for 1 and only
+  // the preview said so): a line whose own steps hurt a hero names the hero and the health,
+  // as the board's chip does ("Osric −1."), and that is never dropped either.
+  const own = (plan.cost ?? []).filter((c) => c && c.damage > 0 && !c.next);
+  const hero =
+    own.length === 0 || g?.win
+      ? ''
+      : own.length === 1
+        ? t('hint.costsHero', { who: wrightName(own[0]!.unit), n: own[0]!.damage })
+        : t('hint.costsHeroes', { n: own.reduce((n, c) => n + c.damage, 0) });
+  const house = g && !g.win && g.housesHit > 0 ? t('hint.costsHouse', { n: g.housesHit }) : '';
+  const price = [house, hero].filter(Boolean).join(' ');
+  // Both prices and a two-step line: "House −1, Wren −1." keeps it to ten words.
+  const tight = house && hero ? t('hint.costsBoth', { n: g?.housesHit ?? 1, hero }) : '';
   const tails = price
-    ? [full && `${full} ${price}`, compact && `${compact} ${price}`, price].filter(Boolean)
+    ? [full && `${full} ${price}`, compact && `${compact} ${price}`, price, tight].filter(Boolean)
     : [full, compact];
   for (const tail of tails) {
     for (const line of lines) {
@@ -434,7 +453,7 @@ function short(lines: readonly string[], plan: HintPlan): string {
       if (wordCount(both) <= 10) return both;
     }
   }
-  return price ? `${lines.at(-1) ?? ''} ${price}` : (lines.at(-1) ?? '');
+  return price ? `${lines.at(-1) ?? ''} ${tight || price}` : (lines.at(-1) ?? '');
 }
 
 /** The selector the skin lane gives the Hint button. */

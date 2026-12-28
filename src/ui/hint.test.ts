@@ -282,6 +282,43 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
     );
   });
 
+  it('hint32: a line whose own step hurts a hero names the hero and the health', () => {
+    const hurt = [{ unit: w.id, damage: 1 }];
+    for (const move of [false, true])
+      for (const g of [{ saved: 1 }, { kills: 1 }, { housesHit: 1, saved: 1 }, {}]) {
+        const f = describeHint(state, { ...step(g, move), cost: hurt })!;
+        expect(f.text, f.text).toContain(t('hint.costsHero', { who, n: 1 }));
+        // With a house too, a two-step line has room only for "House −1, Wren −1.".
+        if (g.housesHit)
+          expect(f.text).toMatch(move ? /House −1, / : t('hint.costsHouse', { n: 1 }));
+        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+      }
+    // The panel's line: what it saves, then what it costs.
+    expect(describeHint(state, { ...step({ saved: 1 }), cost: hurt })!.text).toMatch(
+      new RegExp(`${t('hint.saves', { n: 1 })} ${who} −1\\.$`),
+    );
+    // Health the Drowned take next turn is not the step's own price; a win has none.
+    const next = describeHint(state, {
+      ...step({ saved: 1 }),
+      cost: [{ ...hurt[0]!, next: true }],
+    })!;
+    expect(next.text).not.toContain('−');
+    expect(describeHint(state, { ...step({ win: true }), cost: hurt })!.text).not.toContain('−');
+    // Two heroes: one total.
+    const two = describeHint(state, {
+      ...step({ saved: 1 }),
+      cost: [...hurt, { unit: 'zz', damage: 2 }],
+    })!;
+    expect(two.text).toContain(t('hint.costsHeroes', { n: 3 }));
+  });
+
+  it('hint32: the ★ back in reach is said on the "Try X" line, in ten words or fewer', () => {
+    const f = describeHint(state, { ...step({}), bonusBack: true }, true, 1)!;
+    expect(f.text).toBe(t('hint.tryBack', { who }));
+    expect(wordCount(f.text)).toBeLessThanOrEqual(10);
+    expect(describeHint(state, step({}), true, 1)!.text).toBe(t('hint.try', { who }));
+  });
+
   it('a win that forfeits the bonus says so; one that earns it says that (bug 1)', () => {
     const lose = describeHint(state, step({ win: true, bonus: 'loses' }))!;
     expect(lose.text).toContain(t('hint.winNoBonus'));

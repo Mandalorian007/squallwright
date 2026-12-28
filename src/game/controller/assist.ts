@@ -13,6 +13,7 @@
  *    today's `undoMove` and `rewind`, so the buttons swap over by themselves when core lands.
  */
 import { type BonusShift, bonusLive, bonusRank, bonusShift } from '../../rules/bonus';
+import { bonusChip } from '../../rules/goals';
 import { createRng } from '../../rules/rng';
 import type { Action, BattleState, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
@@ -942,6 +943,10 @@ function routeBonus(
       const both = judge(rules, base, state, x.action, x.follow, [...x.steps, ...f.steps]);
       if (both.load > ref || both.bonus < 1) return false;
       if (pair && pair.bonus >= both.bonus) return false;
+      // hint32 (daily 12-25: Hesper iced a far raker for the bump while the one at the houses
+      // walked in): `load` weighs a hero's scratch like a house, so a pair could trade the house
+      // the plain line saves. The pair, like every other route, may leave the town no worse.
+      if (!safe(endOf(both))) return false;
       pair = both;
       return true;
     });
@@ -992,14 +997,25 @@ function routeBonus(
   return null;
 }
 
-/** Steps from a wright on (x, y) to the nearest Drowned tile. */
+/**
+ * Steps from a wright on (x, y) to the nearest Drowned tile. hint32 (panels 23h: B2 Sluice, "close
+ * in" walked Wren to a far corner and a house fell): with no Drowned up, the marks where they will
+ * rise are what a hero closes in on. Infinity when there is neither.
+ */
 function gap(state: GameState, x: number, y: number): number {
   let best = Infinity;
+  let foes = 0;
   for (const u of state.battle?.units ?? []) {
     if (u.side !== 'drowned') continue;
+    foes++;
     const dx = Math.max(0, u.x - x, x - (u.x + u.size - 1));
     const dy = Math.max(0, u.y - y, y - (u.y + u.size - 1));
     best = Math.min(best, dx + dy);
+  }
+  if (foes > 0) return best;
+  for (const m of state.battle?.spawns ?? []) {
+    if (m.hidden) continue;
+    best = Math.min(best, Math.abs(m.x - x) + Math.abs(m.y - y));
   }
   return best;
 }
@@ -1018,6 +1034,10 @@ function approach(rules: RulesApi, state: GameState, base: Base): Line | null {
     const u = b.units.find((x) => x.id === m.unit);
     if (!u || u.moved) continue;
     const to = gap(state, m.x, m.y);
+    // hint32: nothing to close in on (no Drowned, no mark showing) is no step at all. The
+    // difference of two infinities is NaN, which no test below refused: the Hint then named the
+    // last legal move, whichever corner that was.
+    if (!Number.isFinite(to)) return null;
     const g = gap(state, u.x, u.y) - to;
     if (g <= bestGain || to < 2) continue;
     const l = judge(rules, base, state, m, null, [rules.previewAction(state, m)]);
@@ -1269,4 +1289,44 @@ export function hintPlan(
     doomed: doomedHeroes(rules, state),
     ...out,
   };
+}
+
+/** hint32: the most Hint plans one outlook reads (a daily is 5 turns of some 7 plans). */
+export const OUTLOOK_PLANS = 90;
+
+/**
+ * hint32 (panel23h-a #2, panel23h-b: "★ needs a water bolt: Hint plays safe" came on turn 2,
+ * after the Hint had spent two heroes on dry kills): where following the Hint from `state` leads.
+ * The calm first turn has no Drowned to judge, and a busy turn's planner often spends its work box
+ * before it can say "no safe way" (`bonusOut`), so the first tap could not be honest about the
+ * star. This plays the battle on a copy, every step the Hint's own and End turn when it has none,
+ * and reads the result: true when that wins without the bonus goal, false when it earns it, null
+ * when there is no kill goal to speak of, the battle is not won that way, or `OUTLOOK_PLANS`
+ * plans did not reach the end. Counted in plans, never in time: the same answer on every device.
+ */
+export function hintOutlook(
+  rules: RulesApi,
+  state: GameState,
+  prev: HintPlan | null = null,
+): boolean | null {
+  if (state.battle?.phase !== 'player' || !counting(state.battle)) return null;
+  let s = state;
+  let last = prev;
+  for (let n = 0; n < OUTLOOK_PLANS; n++) {
+    const b = s.battle;
+    if (!b || b.phase === 'lost') return null;
+    if (b.phase === 'won') return bonusChip(b) !== 'done';
+    if (b.phase !== 'player') return null;
+    const plan = hintPlan(rules, s, last);
+    if (plan?.kind === 'step' && plan.action) {
+      last = plan;
+      s = rules.applyAction(s, plan.action).state;
+      continue;
+    }
+    const end = rules.legalActions(s).find((a) => a.type === 'endTurn');
+    if (!end) return null;
+    last = null;
+    s = rules.applyAction(s, end).state;
+  }
+  return null;
 }

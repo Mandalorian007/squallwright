@@ -3,7 +3,7 @@
  * ghost and arrow on the board, and step 2 of a hinted move.
  */
 
-import { hintPlan } from '../../game/controller';
+import { hintOutlook, hintPlan } from '../../game/controller';
 import { describeHint } from '../../ui/hint';
 import { findLegal, NO_SELECTION, type Selection, targetsOf, unitById } from '../battle-model';
 import type { BattleCore } from './core';
@@ -27,8 +27,28 @@ export function mountHint(scene: BattleCore): void {
   // flow15: the Hint teaches in two taps: 1 rings the hero, 2 shows where. The hero rung last.
   scene.hintHero = null;
 
-  /** daily31: the Hint has said it sees no safe way to the bonus goal (once a battle). */
-  let outTold = false;
+  /**
+   * daily31: the Hint says when it sees no safe way to the bonus goal ("★ needs a water bolt:
+   * Hint plays safe.").
+   * hint32 (panel23h-a #2, panel23h-b #2: the note came on turn 2 after two heroes were spent,
+   * showed on one tap only, and on Daily #15 was wrong: the Hint shattered for the ★ on turn
+   * 5): the note now reads where following the Hint leads (`hintOutlook`), from the first tap
+   * of turn 1. It is read again each turn, every "Try X" carries it while
+   * it holds, and when the ★ comes back into reach the next "Try X" says so, once.
+   */
+  let told: 'out' | 'back' | null = null;
+  let lookedAt = -1;
+  let outlook: boolean | null = null;
+  /** Read once a turn, at its first "Try X": a playout costs a few plans, and the turn's own
+   *  steps (the Hint's, followed) lead where that reading already went. */
+  const look = (): boolean | null => {
+    const turn = scene.state().battle?.turn ?? -1;
+    if (turn !== lookedAt) {
+      lookedAt = turn;
+      outlook = hintOutlook(scene.rules, scene.state(), scene.hintAfter);
+    }
+    return outlook;
+  };
 
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
@@ -55,16 +75,24 @@ export function mountHint(scene: BattleCore): void {
     const stage: 1 | 2 =
       hero && (scene.hintHero === hero || scene.sel.unit === hero || plan?.part === 2) ? 2 : 1;
     scene.hintHero = hero ?? null;
-    // daily31: "★ needs a bump kill: Hint plays safe." is said once a battle, not every turn.
-    const told = plan?.bonusOut && outTold;
+    let out = false;
+    let back = false;
+    if (plan?.kind === 'step' && stage === 1 && !cueHero()) {
+      const o = look();
+      // No reading (the playout ran out of plans, or did not win): the planner's own "no safe
+      // way", said once.
+      out = o === true || (o === null && !!plan.bonusOut && told !== 'out');
+      back = o === false && told === 'out';
+    }
     const focus = describeHint(
       scene.state(),
-      told ? { ...plan, bonusOut: false } : plan,
+      plan ? { ...plan, bonusOut: out, bonusBack: back } : plan,
       scene.lastDevice !== 'mouse',
       stage,
     );
     if (!focus) return scene.audio.cue('invalid');
-    if (plan?.bonusOut && plan.kind === 'step' && stage === 1) outTold = true;
+    if (out) told = 'out';
+    else if (back) told = 'back';
     scene.inspect(null);
     scene.disarm();
     if (focus.select) {
