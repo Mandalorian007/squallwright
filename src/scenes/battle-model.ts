@@ -869,7 +869,7 @@ export function flowHint(
         ? t('model.calm.isSet', { who: wrightOf(sel.unit), tap, names: nameList(next, wrightOf) })
         : allSet();
     }
-    // A boss to hit and a hero picked: the usual lines below (aim, "no target there").
+    // A boss to hit and a hero picked: the usual lines below (aim, "is set").
   }
   if (sel.unit === null) {
     if (ready.length === 0) return t('model.noneCanAct');
@@ -923,11 +923,21 @@ export function flowHint(
     // truth18 (visual 60, "Hesper has no target there" beside the boss): when Rime's line meets a
     // Drowned it refuses (a boss, frozen, under water), the line says why instead.
     const why = me.def === heroOf('rime') ? lanceRefusal(state, me) : null;
+    const costly = !why && !!truth.costlyHere?.(sel.unit);
+    // hint32 (panel23h-a #1: 11 times across personas, mostly right after the Hint's own "Move
+    // Osric to the arrow to close in"): a move that reaches nothing is a move, not a mistake.
+    // "Osric has no target there. Undo to move back." scolded the player for following the Hint.
+    // The line now says the hero is set and what comes next; Undo stays on its button. Only a
+    // real surprise (the lance refused, the one hit costs a house) still names the way back.
+    if (!why && !costly) {
+      const who = wrightOf(sel.unit);
+      if (next.length > 0)
+        return t('model.calm.isSet', { who, tap, names: nameList(next, wrightOf) });
+      return t(ready.some((id) => id !== sel.unit) ? 'model.setEnd' : 'model.setLast', { who });
+    }
     const lead = why
       ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
-      : truth.costlyHere?.(sel.unit)
-        ? t('model.costlyHere', { who: wrightOf(sel.unit) })
-        : t('model.noTarget', { who: wrightOf(sel.unit) });
+      : t('model.costlyHere', { who: wrightOf(sel.unit) });
     if (next.length === 1)
       return t('model.undoOr', { lead, tap: tap.toLowerCase(), who: wrightOf(next[0]!) });
     return t(next.length > 1 ? 'model.undoPick' : 'model.undoBack', { lead });

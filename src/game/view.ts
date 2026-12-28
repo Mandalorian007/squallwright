@@ -140,6 +140,14 @@ export interface RenderLayer extends ViewLayer {
       target: { x: number; y: number } | null;
     } | null,
   ): void;
+  /**
+   * hint32: is (px, py), CSS px on the canvas, on the Hint's pin or inside the diamond of the
+   * tile it points at? `pick` already answers such a tap with that tile; the scene asks so a
+   * chip or an armed step under the finger does not take the tap instead.
+   */
+  hintHit?(px: number, py: number): boolean;
+  /** hint32: the box around the Hint's pin and its tile (chips keep off it); null with no pin. */
+  hintRect?(): { x: number; y: number; w: number; h: number } | null;
 }
 
 /**
