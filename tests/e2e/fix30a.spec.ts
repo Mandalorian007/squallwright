@@ -87,7 +87,7 @@ async function prefs(page: Page, d: { motion?: string; text?: string }): Promise
 
 /** The Sluice (battle 2) on its calm turn, the board note gone. */
 async function sluice(page: Page, lang: 'en' | 'es', map = 'sluice'): Promise<void> {
-  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=hero29&lang=${lang}`);
+  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=29&lang=${lang}`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
 }

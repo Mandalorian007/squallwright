@@ -69,7 +69,7 @@ async function pastTutorial(page: Page): Promise<void> {
 
 async function sluice(page: Page): Promise<void> {
   await pastTutorial(page);
-  await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=fix29b`);
+  await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=291`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
   const note = page.locator('.sw-read[data-help]');
@@ -230,7 +230,7 @@ test.describe('es, desktop 1280x800', () => {
   test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
   test('Hesper’s card keeps "Guardiana de la escarcha" inside it', async ({ page }) => {
     test.setTimeout(120_000);
-    await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=fix29b&lang=es`);
+    await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=291&lang=es`);
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     await idle(page);
     const card = page.locator('.sw-wcard[data-wright="hesper"]');

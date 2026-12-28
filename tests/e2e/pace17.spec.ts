@@ -46,7 +46,7 @@ async function asLesson(page: Page, map: string, seen: string[]): Promise<void> 
       }),
     );
   }, seen);
-  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=pace17`);
+  await boot(page, `${DEV_URL}?scene=battle&map=${map}&seed=17`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
 }

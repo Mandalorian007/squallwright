@@ -95,9 +95,9 @@ async function clear(page: Page): Promise<void> {
 }
 
 /**
- * The battles' seed. flake30: it must be a whole number: `?seed=hero30` is not one, so the dev
- * route dropped it and every boot drew a fresh `run-<time>` seed, a different board each run
- * (the Wren sink search found none on some of them).
+ * The battles' seed. flake30: it must be a whole number. The dev route dropped the old word seed
+ * (hero30), so every boot drew a fresh `run-<time>` seed, a different board each run (the Wren
+ * sink search found none on some of them). scripts/e2e-seeds.test.ts keeps it that way.
  */
 const SEED = 2;
 
