@@ -201,7 +201,12 @@ export function mountRender(hud: HudCore): void {
    * two abilities up), the Almanac card sheds its extra lines, least useful first, until the rail
    * fits. Tapping the card still opens it whole. Portrait has no rail.
    */
-  const FIT_STEPS = ['more', 'next', 'when', 'fx', 'short'] as const;
+  /**
+   * gap33a: a phone on its side at Larger text (667x375) dropped "Next: Rain." first, the one line
+   * a player plans by. There the band ("On puddles", which the board's tiles show) goes first,
+   * then the word "Next:" ("→ Rain"), and the forecast itself only after both.
+   */
+  const FIT_STEPS = ['more', 'band', 'label', 'next', 'when', 'fx', 'short'] as const;
   /** polish32: the upright chip keeps its forecast: "Next:" goes, then the band ("RAIN / → Frost"). */
   const FIT_STEPS_UPRIGHT = ['label', 'band'] as const;
   function fitRail(): void {
@@ -218,6 +223,12 @@ export function mountRender(hud: HudCore): void {
       // polish32: a forecast cut across ("Next: Wi…" at 360) does not fit either.
       [...hud.almanac.querySelectorAll<HTMLElement>('.sw-alm__then')].some(
         (e) => e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1,
+      ) ||
+      // gap33a: a forecast squeezed under the card's edge in landscape does not fit either.
+      [...hud.almanac.querySelectorAll<HTMLElement>('.sw-alm__next, .sw-alm__then')].some(
+        (e) =>
+          e.offsetParent !== null &&
+          e.getBoundingClientRect().bottom > hud.almanac.getBoundingClientRect().bottom + 0.5,
       );
     const steps: readonly string[] = hud.portrait() ? FIT_STEPS_UPRIGHT : FIT_STEPS;
     for (let n = 1; n <= steps.length && over(); n++) {
