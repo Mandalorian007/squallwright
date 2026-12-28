@@ -264,6 +264,7 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
   let offUpdate: (() => void) | null = null;
   let offDiscord: (() => void) | null = null;
   let offInstall: (() => void) | null = null;
+  let offStack: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
   const once = (fn: () => void) => () => {
@@ -526,6 +527,33 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       }
       ctx.ui.layers.panels.append(el);
       started = false;
+      // cont34 (panel23i-b #2): the title sits beside the panel stack, not in it, so a modal over
+      // it (the Battles list Back from a replay opens, How to play, Settings) left its buttons
+      // live underneath: screen readers still read "Continue · The Reedwater, battle 2 of 4" and
+      // a tap aimed at Continue landed on the list's top row (a replay). Under a modal it is inert.
+      // The stack puts focus back before it says so, so the button that opened the modal is
+      // given focus again here (as the stack does for a live opener).
+      let opener: HTMLElement | null = null;
+      const syncInert = () => {
+        const screen = el;
+        if (!screen) return;
+        const covered = ctx.ui.stack.hasModal;
+        if (covered === screen.inert) return;
+        if (covered) {
+          const a = doc.activeElement;
+          opener = a instanceof HTMLElement && screen.contains(a) ? a : null;
+        }
+        screen.inert = covered;
+        screen.toggleAttribute('inert', covered);
+        if (!covered) {
+          const back = opener;
+          opener = null;
+          const a = doc.activeElement;
+          if (back?.isConnected && (!a || a === doc.body)) back.focus({ preventScroll: true });
+        }
+      };
+      offStack = ctx.ui.stack.onChange(syncInert);
+      syncInert();
 
       // A new build is waiting (offline.md R-O1): offer it here, never mid-battle.
       const host = el;
@@ -549,6 +577,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       if (opts.battles?.openNow) openBattles?.(true);
     },
     exit() {
+      offStack?.();
+      offStack = null;
       offDiscord?.();
       offDiscord = null;
       discordUi()?.setCalm(false);

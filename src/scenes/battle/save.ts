@@ -11,7 +11,7 @@ import { savedRun } from '../../game/mobile';
 import { setupOf } from '../../rules/situations/fixtures';
 import type { GameState } from '../../rules/types';
 import { contentAndRules, DEPS } from '../battle-deps';
-import { firstRunBattle, runLabel, sceneFor } from '../flow';
+import { continuePlan, firstRunBattle, sceneFor } from '../flow';
 import type { BattleCore } from './core';
 
 /**
@@ -24,9 +24,10 @@ export function savedRunLabel(): string | null {
   // D-018: a discarded slot holds { state: null }; savedRun reads that as no run.
   const saved = savedRun(save);
   if (!saved) return null;
-  const s = resume(save);
-  if (!s || (!s.run && !s.battle)) return null;
-  return runLabel(contentAndRules().content as ContentPack, s) ?? saved.label ?? '';
+  // cont34: the same plan Continue opens (main.ts resumeRun), so the two never disagree.
+  const plan = continuePlan(contentAndRules().content as ContentPack, resume(save));
+  if (!plan) return null;
+  return plan.label ?? saved.label ?? '';
 }
 
 export function mountSave(scene: BattleCore): void {

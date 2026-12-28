@@ -64,6 +64,46 @@ export function sceneFor(state: GameState): 'battle' | 'run' {
   return 'battle';
 }
 
+/**
+ * cont34 (panel23i-b #2): what the title's Continue opens for a saved state, and the words on
+ * it, from one place, so the label and the place it opens can never disagree. `mapId` and `turn`
+ * name the battle it opens (null on the run's screens). Null when the state holds nothing to
+ * continue.
+ */
+export interface ContinuePlan {
+  scene: 'battle' | 'run';
+  /** "The Reedwater, battle 2 of 4"; null for a save with no run to name (a plain Continue). */
+  label: string | null;
+  mapId: MapId | null;
+  turn: number | null;
+}
+
+export function continuePlan(content: ContentPack, state: GameState | null): ContinuePlan | null {
+  if (!state || (!state.run && !state.battle)) return null;
+  const scene = sceneFor(state);
+  const b = scene === 'battle' ? state.battle : null;
+  return {
+    scene,
+    label: runLabel(content, state),
+    mapId: b?.mapId ?? null,
+    turn: b?.turn ?? null,
+  };
+}
+
+/**
+ * cont34: whether a battle scene writes the player's run slot. Only a run's own battle does: a
+ * replay from the Battles list (or "One more?", "Replay for ★★★"), the Daily Squall (PD-D5),
+ * situations and bot battles never touch it, so Continue still opens the run after any of them.
+ */
+export function keepsRunSave(o: {
+  situation?: unknown;
+  bot?: boolean;
+  daily?: unknown;
+  noSave?: boolean;
+}): boolean {
+  return !o.situation && !o.bot && !o.daily && !o.noSave;
+}
+
 /** The run is over (won or lost): its end screen is the last thing it shows. */
 export function runOver(state: GameState | null): boolean {
   const stage = state?.run?.stage;
