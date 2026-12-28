@@ -136,6 +136,9 @@ const CSS = `
   color: #e2d6ff; font: 900 ${FLOOR * 0.25}px/0.92 system-ui, -apple-system, "Segoe UI", sans-serif;
   text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.9;
   text-shadow: 0 0 3px #22143a, 0 0 6px #22143a, 0 2px 0 #22143a; }
+/* gatefix31 (i18n22 xx at 390x844): a long locale's "then move" line ran 112 px out of the 100 px
+   box. The spawn words may wrap at a space, or anywhere as a last resort, inside their box. */
+.sw-bdg--spawn span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
 .sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
 .sw-bdg--out.sw-bdg--down { background: #d42a1f; color: #fff; font-size: 15px; font-weight: 900;

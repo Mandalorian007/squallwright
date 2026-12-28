@@ -115,10 +115,12 @@ test('a win: the gold ribbon, then a reward whose stars fill the unlock meter an
   await toReward(page);
 
   // The unlock line and its meter agree: 6 stars to the first unlock, lit = the record's stars,
-  // and on a fresh save every lit pip was earned just now.
+  // and on a fresh save every lit pip was earned just now. polish31 reworded the line to
+  // "{n} ★ to unlock {name}", where n is the stars still to earn (the unlit pips).
   const line = tid(page, 'run-unlock-next');
-  await expect(line).toContainText('★');
-  const got = Number(/(\d+)\s*\/\s*6/.exec((await line.textContent()) ?? '')?.[1]);
+  await expect(line).toHaveText(copyPattern('flow.reward.unlockNext', {}, { anchor: true }));
+  const left = Number(/(\d+)/.exec((await line.textContent()) ?? '')?.[1]);
+  const got = 6 - left;
   expect(got).toBeGreaterThanOrEqual(1);
   expect(got).toBeLessThanOrEqual(3);
   const meter = tid(page, 'run-unlock-pips');
