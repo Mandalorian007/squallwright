@@ -303,13 +303,20 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
       cost: [{ ...hurt[0]!, next: true }],
     })!;
     expect(next.text).not.toContain('−');
-    expect(describeHint(state, { ...step({ win: true }), cost: hurt })!.text).not.toContain('−');
-    // Two heroes: one total.
+    // hint34: a winning blow names it too (health carries on through a run).
+    expect(describeHint(state, { ...step({ win: true }), cost: hurt })!.text).toContain(
+      t('hint.costsHero', { who, n: 1 }),
+    );
+    // hint34: two heroes, each by name ("Wren −1, Zz −2.").
     const two = describeHint(state, {
       ...step({ saved: 1 }),
       cost: [...hurt, { unit: 'zz', damage: 2 }],
     })!;
-    expect(two.text).toContain(t('hint.costsHeroes', { n: 3 }));
+    expect(two.text).toContain(
+      t('hint.costsHeroes', {
+        list: `${t('hint.costsItem', { who, n: 1 })}, ${t('hint.costsItem', { who: 'Zz', n: 2 })}`,
+      }),
+    );
   });
 
   it('hint32: the ★ back in reach is said on the "Try X" line, in ten words or fewer', () => {

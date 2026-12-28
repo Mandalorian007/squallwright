@@ -3,7 +3,8 @@
  *  1. Hint speed: the scene reads the Hint's plan and ★ outlook ahead in idle time, so the first
  *     Hint tap of a turn no longer runs the playout on the spot. Measured on the real daily, tap
  *     by tap (`hintTimes`, dev): the median stays under 50 ms (the long-task line).
- *  2. The bonus pill carries the outlook ("On track" / "At risk") without a Hint tap. It fits:
+ *  2. The bonus pill carries the outlook ("On track" / "At risk") without a Hint tap, from turn
+ *     2 on (hint34: none on the calm opening turn). It fits:
  *     inside the screen and the top bar, its tag not cut, its tap box 44 px, nothing in the HUD
  *     spilling, at 360x640, 360x640 Larger, 390x844 Larger and 667x375. A polite live line says it.
  *
@@ -86,6 +87,28 @@ async function intoDaily(page: Page, date: string, larger = false): Promise<void
   );
   await idle(page);
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** End the calm opening turn and wait for turn 2, cards cleared. */
+async function toTurnTwo(page: Page): Promise<void> {
+  await page.evaluate(() => (window as unknown as Win).__sw.battle!.dispatch({ type: 'endTurn' }));
+  await page.waitForFunction(
+    () => {
+      const b = (window as unknown as Win).__sw.battle!;
+      if (b.busy()) b.skip();
+      const s = b.state().battle;
+      return !b.busy() && s?.phase === 'player' && s.turn === 2;
+    },
+    undefined,
+    { timeout: 60_000 },
+  );
+  for (let i = 0; i < 4; i++) {
+    const go = page.getByTestId('intro-go');
+    if (!(await go.isVisible().catch(() => false))) break;
+    await go.click();
+    await frames(page);
+  }
+  await idle(page);
 }
 
 const warmed = (page: Page) =>
@@ -178,6 +201,12 @@ for (const [w, hgt, larger] of [
         test.setTimeout(120_000);
         await intoDaily(page, date, larger);
         const pill = page.getByTestId('bonus-chip');
+        // hint34 (panel23i-a #2): no tag on the calm opening turn, before any move (nothing
+        // can be sunk yet, so nothing is "at risk"); it reads from turn 2 on.
+        await warmed(page);
+        await frames(page);
+        await expect(pill).not.toHaveAttribute('data-outlook', /./);
+        await toTurnTwo(page);
         await expect(pill).toHaveAttribute('data-outlook', want);
         await expect(pill).toHaveAttribute('aria-label', new RegExp(word));
         await snap(page, `${date}-${tag}`);
