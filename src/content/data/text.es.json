@@ -74,19 +74,19 @@
     },
     "dredger": {
       "fullName": "La Draga",
-      "title": "Jefa de Reedwater",
+      "title": "Jefa del Carrizal",
       "lore": "Una rueda de molino a la que los Ahogados enseñaron a cavar.",
       "tip": "Cualquier Rayo de Wren que la alcance la atasca: este turno no cava."
     },
     "anchor": {
       "fullName": "El Ancla",
-      "title": "Jefa de Gale Cliffs",
+      "title": "Jefa de los Acantilados",
       "lore": "El ancla de un barco que nunca soltó el acantilado.",
       "tip": "Usa la Escarcha para congelar su cadena. Así no tira."
     },
     "singer": {
       "fullName": "Cantora del Coro",
-      "title": "Jefa de Rime Fens",
+      "title": "Jefa de las Ciénagas Heladas",
       "lore": "Tres voces en el estanque quieto, inundación y helada por turnos.",
       "tip": "Comparten un estanque. Wren puede dar un rayo al estanque para alcanzar a las tres."
     }
@@ -239,7 +239,7 @@
       },
       {
         "title": "Ve cada ataque",
-        "text": "Las marcas de golpe muestran dónde golpea después cada Ahogado."
+        "text": "Las marcas de golpe muestran dónde golpea cada Ahogado. Ponte en casillas doradas para eliminar y en azules para proteger."
       },
       {
         "title": "Muévete y actúa",
@@ -330,7 +330,7 @@
     "title": "¿Cuánta tormenta?",
     "note": "Puedes cambiarlo cuando quieras en Ajustes.",
     "label": "Dificultad",
-    "change": "Los cambios se aplican desde la próxima batalla.",
+    "change": "Los cambios se aplican desde la próxima batalla, cuando ya se hayan unido los tres héroes.",
     "back": "Atrás",
     "levels": {
       "calm": {
@@ -644,7 +644,7 @@
     "bossFall": {
       "dredger": {
         "title": "¡La Draga se hunde!",
-        "story": "Su vieja rueda se astilla. El agua de Reedwater corre limpia.",
+        "story": "Su vieja rueda se astilla. El agua del Carrizal corre limpia.",
         "line": "Un momento. Esa rueda..."
       },
       "anchor": {
@@ -781,7 +781,7 @@
     "articles": "el la los las",
     "ach": {
       "first_win": "El clima, escrito",
-      "reedwater": "Reedwater resiste",
+      "reedwater": "El Carrizal resiste",
       "gale_cliffs": "Los acantilados aguantan",
       "rime_fens": "Faroles reavivados",
       "every_lamp": "Todas las lámparas encendidas",
@@ -848,7 +848,7 @@
       "back": "Volver"
     },
     "reward": {
-      "safeAre": "{region} está a salvo",
+      "safeAre": "{region} están a salvo",
       "safeIs": "{region} está a salvo",
       "heldOn": "Aguantaste",
       "replayHint": "Repítela desde Batallas por \u2605\u2605\u2605.",
@@ -863,8 +863,7 @@
       },
       "pickOrMend": "elige: una mejora o reparar el pueblo",
       "pick": "mejora por elegir",
-      "unlockNext": "★ {got}/{need} para desbloquear {name}",
-      "unlockFresh": "Próximo desbloqueo: {name}, a {need} ★"
+      "unlockNext": "{n} ★ para desbloquear {name}"
     },
     "upgrade": {
       "toPick": "{title} · {n} por elegir",
@@ -933,7 +932,7 @@
       "wrightsDown": "Héroes caídos"
     },
     "page": {
-      "title": "Archivos de {region}",
+      "title": "Archivos: {region}",
       "body": "Una página manchada de agua de los archivos del gremio. Casi toda la tinta se ha corrido.",
       "hand": "Archivos del gremio"
     },
@@ -1136,6 +1135,7 @@
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
     "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
+    "costsHouse": "{n, plural, one {Cuesta una casa.} other {Cuesta # casas.}}",
     "win": "¡Gana la batalla!",
     "winBonus": "¡Gana con el bonus ★!",
     "winNoBonus": "Gana, pero sin bonus ★.",
@@ -1170,6 +1170,7 @@
     "approach": "Mueve a {who} a la flecha para acercarte.",
     "move": "Mueve a {who} a la flecha.",
     "moveThen": "Mueve a {who} a la flecha y luego {ability}.",
+    "moveThenShort": "Mueve a {who} y luego {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {
@@ -1765,8 +1766,8 @@
     },
     "setup": {
       "drop": "Casilla dorada: {what} desde ahí tira a un Ahogado al abismo.",
-      "sink": "Casilla dorada: {what} desde ahí hunde a un Ahogado.",
-      "sinkMany": "Casilla dorada: {what} desde ahí hunde a {n} Ahogados a la vez.",
+      "sink": "Casilla dorada: {what} desde ahí elimina a un Ahogado.",
+      "sinkMany": "Casilla dorada: {what} desde ahí elimina a {n} Ahogados a la vez.",
       "guard": "Casilla azul: {what} desde ahí salva una casa de un Ahogado.",
       "shatter": "Casilla azul: {what} desde ahí rompe al Ahogado congelado."
     },
@@ -1847,7 +1848,8 @@
   "unlocks": {
     "heading": "Desbloqueos",
     "note": "Las estrellas de cada batalla se suman. Cada desbloqueo es tuyo para siempre.",
-    "progress": "{got}/{need} ★",
+    "progress": "faltan {n} ★",
+    "allEarned": "Todo desbloqueado",
     "earned": "Desbloqueado",
     "upgradeLine": "Una mejora para {hero}, en partidas nuevas",
     "schemeLine": "Colores de héroe, elígelos abajo",
@@ -1898,7 +1900,7 @@
       "comeBack": "Vuelve mañana para llegar a {n}.",
       "notWon": "Hoy aún no está ganado. Puedes repetirlo.",
       "stake": "Si faltas un día, empieza de cero.",
-      "nextIn": "Próxima tormenta en {h} h {m} min.",
+      "nextIn": "Próxima tormenta en {h}\u00a0h\u00a0{m}\u00a0min.",
       "risk": "Tu racha diaria va en {days}. Juega hoy para no perderla.",
       "ariaRisk": "Racha diaria: {days}. Juega hoy o empieza de cero.",
       "ariaSafe": "Racha diaria: {days}. A salvo por hoy. Vuelve mañana.",

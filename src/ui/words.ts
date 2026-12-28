@@ -1333,13 +1333,10 @@ export function weatherTip(kind: WeatherKind): string | null {
 export const DEPLOY_HELP = t('words.deployHelp');
 
 /**
- * fix29b (panel23e-a FRICTION-1: "8/15 to unlock Dusk" over a meter of 2 lit pips in 9): the
- * reward's unlock line counts what its pips count. With a meter, the stars since the last unlock
- * reached out of the stars between it and the next ("★ 2/9 to unlock Dusk"); without one (no
- * pips, or too many to draw), the record's total against the threshold, as before.
- * fix30a (panel23f-a #4: the replay card said "12/15" where the run card said "6/9"): the replay
- * card says it here too. A meter with nothing lit yet (an unlock just landed) reads forward,
- * "Next unlock: Dusk hero colours, 9 ★ away", not "★ 0/9" straight after stars were earned.
+ * fix29b / fix30a / polish31 (panel23g-a #2: "6/15" in Records, "★ 3/6" on the cards, "9 ★ away"
+ * at none): one wording everywhere, the stars still to earn, "6 ★ to unlock Dusk". That count is
+ * the same whether read off the meter (pips − lit) or the record (need − got), so the reward's
+ * pips, the replay card, the one-more card and Records never disagree.
  */
 export function unlockWords(next: {
   got: number;
@@ -1348,14 +1345,12 @@ export function unlockWords(next: {
   pips?: number;
   lit?: number;
 }): string {
-  const meter = !!next.pips && next.pips <= UNLOCK_PIPS_MAX;
-  if (meter && !next.lit)
-    return t('flow.reward.unlockFresh', { need: next.pips!, name: next.name });
-  return t('flow.reward.unlockNext', {
-    got: meter ? (next.lit ?? 0) : next.got,
-    need: meter ? next.pips! : next.need,
-    name: next.name,
-  });
+  return t('flow.reward.unlockNext', { n: starsToGo(next), name: next.name });
+}
+
+/** polish31: the stars still to earn for an unlock (at least 1 while it is not earned). */
+export function starsToGo(next: { got: number; need: number }): number {
+  return Math.max(1, next.need - next.got);
 }
 
 /** feel27: the most unlock pips the reward draws; a longer stretch shows the line alone. */

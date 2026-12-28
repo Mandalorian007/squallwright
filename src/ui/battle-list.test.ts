@@ -124,7 +124,7 @@ describe('Battles list (levels21)', () => {
   });
 
   // fix26d (panel23d): a won replay shows the stars' progress to the next unlock; a loss doesn't.
-  it('shows "★ got/need to unlock …" on a won replay, under the bonus line', () => {
+  it('shows "n ★ to unlock …" on a won replay, under the bonus line', () => {
     const unlock = { got: 14, need: 15, name: 'Dusk' };
     for (const phase of ['won', 'lost'] as const) {
       const panel = document.createElement('div');
@@ -139,7 +139,7 @@ describe('Battles list (levels21)', () => {
       const line = panel.querySelector('[data-testid="replay-unlock-next"]');
       if (phase === 'lost') expect(line).toBeNull();
       else {
-        expect(line?.textContent).toBe(t('flow.reward.unlockNext', unlock));
+        expect(line?.textContent).toBe(t('flow.reward.unlockNext', { n: 1, name: 'Dusk' }));
         expect(line?.previousElementSibling?.getAttribute('data-testid')).toBe('replay-bonus');
       }
       document.body.replaceChildren();

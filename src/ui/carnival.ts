@@ -83,7 +83,10 @@ ${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 
    weather card 68 px inside, and its wrapped lines ("Rain / On puddles / → Next: Wind") spilled
    at 390x844. There the forecast line gives way, as the band does to the goal line on a 360 px
    phone; the card's sheet, a tap away, still has it. */
-${LARGER} ${PP} .tc-region[data-region="top"]:has(.sw-turn__bonus:not([hidden])) .sw-alm__then { display: none; }
+${LARGER} ${PP} .tc-region[data-region="top"]:has(.sw-turn__bonus[data-state="pending"]:not([hidden])) .sw-alm__then { display: none; }
+/* polish31 (panel23g-b #3): that hid the forecast all battle, since the pill never leaves. Once
+   the goal is settled the pill is a compact mark ("★✓", "☆"), and the forecast comes back. */
+${LARGER} ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonusmiss { display: none; }
 /* The floor is for read chrome only: board badges (spawn words, scaled to their tile) and the
    landscape turn box's small "Boss" line keep their drawn sizes (i18n22 xx, fix26b e2e). */
 .sw-bdg, ${PL} .sw-turn__boss { --sw-text-floor: 0px; }

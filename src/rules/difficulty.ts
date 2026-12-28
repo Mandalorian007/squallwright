@@ -66,6 +66,16 @@ export function difficultyApplies(run: RunState): boolean {
 }
 
 /**
+ * polish31 (panel23g-a #3: "Tempest set before battle 2 only began at battle 3"): will the run's
+ * next battle, after `continue`, play by the run's level? Not while the tutorial run's party is
+ * still short after the next hero joins (one hero joins per battle).
+ */
+export function nextBattleTakesLevel(run: RunState): boolean {
+  if (run.mode === 'daily') return false;
+  return !Array.isArray(run.party) || run.party.length + 1 >= 3;
+}
+
+/**
  * The state with the run set to `level` (pure: a new state, or the same one when nothing
  * changes). The battle under way, if any, keeps its own level. Daily runs are never changed.
  */

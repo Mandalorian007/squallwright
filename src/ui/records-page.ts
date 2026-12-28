@@ -12,6 +12,7 @@ import type { AchievementRow, RecordsStats } from '../game/records';
 import { ensureLevelsStyle } from './battle-list';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
+import { starsToGo } from './words';
 
 /** unlocks21: one unlock as the page shows it (names resolved by the caller). */
 export interface UnlockView {
@@ -146,13 +147,21 @@ export interface RecordsPageOptions {
 
 /** unlocks21: the Unlocks heading, its rows and (once a scheme is earned) the colour row. */
 function unlocksSection(doc: Document, u: UnlocksSection): HTMLElement[] {
-  const total = u.rows.length ? (u.rows[u.rows.length - 1]?.stars ?? 0) : 0;
+  // polish31 (panel23g-a #2): the same words as the cards, the stars still to earn ("6 ★ to
+  // unlock Dusk"; a row: "6 ★ to go"), never a total out of a threshold.
   const next = u.rows.find((r) => !r.earned);
   const head = mk(
     doc,
     'h3',
     'sw-records__sub',
-    `${t('unlocks.heading')} ${t('unlocks.progress', { got: u.got, need: next?.stars ?? total })}`,
+    `${t('unlocks.heading')} · ${
+      next
+        ? t('flow.reward.unlockNext', {
+            n: starsToGo({ got: u.got, need: next.stars }),
+            name: next.name,
+          })
+        : t('unlocks.allEarned')
+    }`,
   );
   head.dataset.testid = 'records-unlocks-progress';
   const note = mk(doc, 'p', 'sw-records__how', t('unlocks.note'));
@@ -167,7 +176,7 @@ function unlocksSection(doc: Document, u: UnlocksSection): HTMLElement[] {
       'sw-records__ulk-star',
       r.earned
         ? t('unlocks.earned')
-        : t('unlocks.progress', { got: Math.min(u.got, r.stars), need: r.stars }),
+        : t('unlocks.progress', { n: starsToGo({ got: u.got, need: r.stars }) }),
     );
     const words = mk(doc, 'span', 'sw-records__words');
     words.append(
