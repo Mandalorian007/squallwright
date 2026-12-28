@@ -14,6 +14,8 @@
  * action this file has no card for still gets a plain button, so a newer rules build never
  * strands the player.
  */
+
+import { sting } from '../../audio/stings';
 import { type ContentPack, finalPage, resultLine } from '../../content';
 import { t, tx } from '../../content/copy';
 import { heroMap, WRIGHT_IDS } from '../../content/registry';
@@ -37,6 +39,7 @@ import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyph
 import { openSettings } from '../../ui/settings';
 import {
   bonusLine,
+  bossName,
   heroHealth,
   heroHealthLine,
   lossCause,
@@ -53,8 +56,10 @@ import {
   mendWhy,
   progressOf,
   type RegionView,
+  type RoadView,
   regionsOf,
   rewardOf,
+  roadOf,
   type Screen,
   screenOf,
   totalsOf,
@@ -103,7 +108,15 @@ export interface RunFlowDeps {
    * depth24: the next star unlock not yet earned, and the record's stars toward it ("★ 14/15 to
    * unlock Dusk hero colours"). Absent or null: no line (all earned, bots, situations).
    */
-  unlockNext?(): { got: number; need: number; name: string } | null;
+  unlockNext?(): {
+    got: number;
+    need: number;
+    name: string;
+    /** feel27: the meter's pips (game/unlocks `unlockMeter`); absent: the line alone. */
+    pips?: number;
+    lit?: number;
+    fresh?: number;
+  } | null;
 }
 
 export type RunActionListener = (action: Action, events: GameEvent[], state: GameState) => void;
@@ -150,6 +163,8 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
   let readPage = false;
   /** bossfeel15: the reward whose stars were cheered (rings once per win). */
   let cheeredReward: string | null = null;
+  /** feel27: the reward whose unlock pips have ticked (once per reward, like the cheer). */
+  let tickedReward: string | null = null;
   /** The run whose win was cheered (the beat plays once). */
   let cheered: number | string | null = null;
   let lastKey = '';
@@ -571,6 +586,33 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       extra.append(line);
     }
     if (extra.childElementCount > 0) win.append(extra);
+    // feel27: the unlock's meter under its line: a pip per star to the next unlock, and the ones
+    // this win earned pop in after the big stars (a tick each), so the stars visibly go somewhere.
+    if (next?.pips && next.pips <= 14) {
+      const lit = next.lit ?? 0;
+      const fresh = Math.min(lit, next.fresh ?? 0);
+      const meter = el('div', 'sw-run__upips');
+      meter.dataset.testid = 'run-unlock-pips';
+      meter.dataset.lit = String(lit);
+      meter.dataset.fresh = String(fresh);
+      meter.setAttribute('aria-hidden', 'true');
+      const after = 300 + (got ?? 0) * 320 + 380;
+      for (let i = 0; i < next.pips; i++) {
+        const pip = el('i', 'sw-run__upip');
+        if (i < lit) pip.dataset.on = '';
+        if (i >= lit - fresh && i < lit) {
+          pip.dataset.fresh = '';
+          pip.style.animationDelay = `${after + (i - (lit - fresh)) * PIP_STEP_MS}ms`;
+        }
+        meter.append(pip);
+      }
+      win.append(meter);
+      if (fresh > 0 && tickedReward !== cheer) {
+        tickedReward = cheer;
+        for (let i = 0; i < fresh; i++)
+          sting('sting.saved', (after + i * PIP_STEP_MS) / 1000, 1.26 + 0.12 * i);
+      }
+    }
     // hearts18 (casual panel 17: "Hearts full!" after Osric was hit): two honest lines. The town
     // (house icon) says what the win repaired; the heroes (a heart) say who got hurt, by name.
     const heal = el('p', 'sw-run__heal');
@@ -644,6 +686,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
         'core',
       );
     tail.append(chips);
+    // feel27: the road ahead: the region's battles as stops, the boss last, and one line on what
+    // comes next (a hero joining, the boss, or how far it is).
+    const road = roadOf(content, g, g.run?.region ? regionStars(g.run, g.run.region) : []);
+    if (road) win.append(roadRow(road, g.run?.region ?? null));
     // critic3 #10: no lore link here. Mid-run, the only way on is Continue; the guild's last page
     // waits on the won screen.
     center.append(win);
@@ -811,6 +857,44 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       row.append(st);
     }
     return row;
+  };
+
+  /** feel27: the road's row of stops and its line (scenes/run/view `roadOf`). */
+  const roadRow = (road: RoadView, region: string | null): HTMLElement => {
+    const boss = bossName(region) ?? t('flow.road.bossWord');
+    const who = road.joins ? (content.units[road.joins]?.name ?? road.joins) : '';
+    const said = road.joins
+      ? t('flow.road.joins', { name: who })
+      : road.toBoss === 0
+        ? t('flow.road.bossNext', { boss })
+        : t('flow.road.toBoss', { n: road.toBoss, boss });
+    const box = el('div', 'sw-run__road');
+    box.dataset.testid = 'run-road';
+    box.dataset.toBoss = String(road.toBoss);
+    if (road.joins) box.dataset.joins = road.joins;
+    const row = el('div', 'sw-run__stops');
+    row.setAttribute('aria-hidden', 'true');
+    road.stops.forEach((s, i) => {
+      if (i > 0) {
+        const link = el('i', 'sw-run__leg');
+        if (s.state === 'done' || s.state === 'won') link.dataset.on = '';
+        row.append(link);
+      }
+      const stop = el('span', 'sw-run__stop');
+      stop.dataset.state = s.state;
+      if (s.boss) {
+        stop.dataset.boss = '';
+        stop.append(iconSvg('skull', 'sw-run__stopico'));
+      } else if (s.state === 'done' || s.state === 'won') {
+        stop.append(iconSvg('check', 'sw-run__stopico'));
+      } else stop.textContent = String(i + 1);
+      row.append(stop);
+    });
+    const line = el('p', 'sw-run__roadline', said);
+    line.dataset.testid = 'run-road-line';
+    if (road.joins) line.prepend(wrightFace(road.joins, { mood: 'happy', small: true }));
+    box.append(row, line);
+    return box;
   };
 
   const wrightName = (w: WrightId): string => {
@@ -1065,6 +1149,9 @@ export function weatherLine(kinds: readonly { name: string; count: number }[]): 
   });
 }
 
+/** feel27: the gap between two unlock pips popping in (and their ticks). */
+const PIP_STEP_MS = 150;
+
 /** D-032: the stars' own look (the skin lane may restyle; the class names are the contract). */
 const STAR_STYLE = `
 .sw-stars { display: inline-flex; gap: 4px; align-items: center; color: var(--sc-gold); font-weight: 800; }
@@ -1081,6 +1168,55 @@ const STAR_STYLE = `
 @keyframes sw-bonus-shimmer { 0%, 100% { filter: none; transform: none; }
   50% { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255, 236, 170, 0.95)); transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .sw-star[data-on], .sw-star[data-on][data-bonus] { animation: none; } }
+.sw-run__upips { display: flex; justify-content: center; gap: 5px; margin: -2px 0 2px; }
+.sw-run__upip { width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.25); }
+.sw-run__upip[data-on] { background: var(--sc-gold); border-color: var(--sc-gold);
+  box-shadow: 0 0 6px rgba(243, 227, 189, 0.55); }
+.sw-run__upip[data-fresh] { animation: sw-pip-in 380ms cubic-bezier(.2, 1.7, .4, 1) backwards; }
+@keyframes sw-pip-in { from { transform: scale(0.3); background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(255, 255, 255, 0.28); box-shadow: none; }
+  60% { transform: scale(1.7); box-shadow: 0 0 14px rgba(255, 236, 170, 0.95); } to { transform: none; } }
+.sw-run__road { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 4px; }
+.sw-run__stops { display: flex; align-items: center; justify-content: center; }
+.sw-run__stop { width: 28px; height: 28px; border-radius: 50%; box-sizing: border-box; flex: none;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800;
+  border: 2px solid rgba(255, 255, 255, 0.3); color: rgba(255, 255, 255, 0.6); background: rgba(0, 0, 0, 0.28); }
+.sw-run__stopico { width: 16px; height: 16px; }
+.sw-run__stop[data-state='done'], .sw-run__stop[data-state='won'] { background: var(--sc-gold);
+  border-color: var(--sc-gold); color: #2a2210; }
+.sw-run__stop[data-state='won'] { animation: sw-pip-in 420ms cubic-bezier(.2, 1.7, .4, 1) 200ms backwards; }
+.sw-run__stop[data-state='next'] { border-color: var(--sc-gold); color: var(--sc-gold);
+  animation: sw-stop-next 1.5s ease-in-out infinite; }
+.sw-run__stop[data-boss] { width: 34px; height: 34px; }
+.sw-run__stop[data-boss] .sw-run__stopico { width: 20px; height: 20px; }
+@keyframes sw-stop-next { 0%, 100% { box-shadow: 0 0 0 0 rgba(243, 227, 189, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(243, 227, 189, 0); } }
+.sw-run__leg { width: clamp(10px, 3.4vmin, 22px); height: 3px; background: rgba(255, 255, 255, 0.25); flex: none; }
+.sw-run__leg[data-on] { background: var(--sc-gold); }
+.sw-run__roadline { margin: 0; display: inline-flex; align-items: center; gap: 6px;
+  font-size: clamp(15px, 2.4vmin, 18px); font-weight: 700; color: var(--sc-text); }
+.sw-run__roadline svg { width: 26px; height: 26px; flex: none; }
+@media (prefers-reduced-motion: reduce) { .sw-run__upip[data-fresh], .sw-run__stop[data-state='won'],
+  .sw-run__stop[data-state='next'] { animation: none; } }
+/* A laptop-height landscape card has no spare rows: the road goes on one line, small, and the
+   meter leaves its line to say it; a phone on its side keeps the road's words alone. */
+@media (orientation: landscape) and (max-height: 800px) {
+  .sw-run__upips { display: none; }
+  .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0; }
+  .sw-run__stop { width: 22px; height: 22px; font-size: 12px; }
+  .sw-run__stop[data-boss] { width: 26px; height: 26px; }
+  .sw-run__stopico, .sw-run__stop[data-boss] .sw-run__stopico { width: 14px; height: 14px; }
+  .sw-run__roadline { font-size: 15px; }
+  .sw-run__roadline svg { width: 22px; height: 22px; }
+}
+/* ...and its town chip, heroes line and counts share a row, which is the road's room. */
+@media (orientation: landscape) and (min-height: 461px) and (max-height: 800px) {
+  .sw-run__win:has(.sw-run__road) .sw-run__tail { flex-flow: row wrap; justify-content: center;
+    align-items: center; column-gap: 12px; row-gap: 6px; }
+  .sw-run__win:has(.sw-run__road) .sw-run__tail > .sw-run__chips { margin-top: 0; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .sw-run__stops { display: none; } }
 .sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
 .sw-stars-tally { color: var(--sc-gold); font-weight: 800; font-size: 16px; white-space: nowrap; }
 .sw-run__pip[data-stars='3'] { background: var(--sc-gold); border-color: var(--sc-gold); }

@@ -12,6 +12,7 @@ import {
   progressOf,
   regionsOf,
   rewardOf,
+  roadOf,
   screenOf,
   totalsOf,
   winWhy,
@@ -37,6 +38,54 @@ describe('run content stand-ins', () => {
       expect(c.regions[id]?.name).toBe(real.regions[id]?.name);
     for (const r of regions)
       expect(c.maps[r.bossMap]?.kind).toBe(r.order === 'last' ? 'final' : 'boss');
+  });
+});
+
+describe('the road ahead on the reward (feel27)', () => {
+  it('nothing before a battle is won', () => {
+    const { content, ctl } = makeRun();
+    expect(roadOf(content, ctl.state)).toBeNull();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    expect(roadOf(content, ctl.state)).toBeNull();
+  });
+
+  it('counts the battles down to the boss, then says the boss is next', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    finishBattle(ctl, { outcome: 'won' });
+    let road = roadOf(content, ctl.state, [3])!;
+    expect(road.stops.map((s) => s.state)).toEqual(['won', 'next', 'ahead', 'ahead']);
+    expect(road.stops.map((s) => s.boss)).toEqual([false, false, false, true]);
+    expect(road.stops[0]?.stars).toBe(3);
+    expect(road.toBoss).toBe(2);
+    ctl.dispatch({ type: 'continue' });
+    finishBattle(ctl, { outcome: 'won' });
+    road = roadOf(content, ctl.state)!;
+    expect(road.stops.map((s) => s.state)).toEqual(['done', 'won', 'next', 'ahead']);
+    expect(road.toBoss).toBe(1);
+    ctl.dispatch({ type: 'continue' });
+    finishBattle(ctl, { outcome: 'won' });
+    road = roadOf(content, ctl.state)!;
+    expect(road.stops.map((s) => s.state)).toEqual(['done', 'done', 'won', 'next']);
+    expect(road.toBoss).toBe(0);
+    ctl.dispatch({ type: 'continue' });
+    finishBattle(ctl, { outcome: 'won' });
+    // The boss is down: the region is done, so there is no road to show.
+    if (screenOf(ctl.state) === 'reward') expect(roadOf(content, ctl.state)).toBeNull();
+  });
+
+  it('names the hero who joins a short party next, and nobody for a full one', () => {
+    const { content, ctl } = makeRun();
+    ctl.dispatch({ type: 'chooseRegion', region: 'reedwater' });
+    finishBattle(ctl, { outcome: 'won' });
+    expect(roadOf(content, ctl.state)!.joins).toBeNull();
+    const short = structuredClone(ctl.state);
+    short.run!.party = ['wren'];
+    expect(roadOf(content, short)!.joins).toBe('osric');
+    short.run!.party = ['wren', 'osric'];
+    expect(roadOf(content, short)!.joins).toBe('hesper');
+    short.run!.party = ['wren', 'osric', 'hesper'];
+    expect(roadOf(content, short)!.joins).toBeNull();
   });
 });
 

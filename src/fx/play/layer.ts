@@ -15,6 +15,11 @@ import { WARM_FRAMES } from './consts';
 import type { FxCore } from './core';
 import type { FxDebug } from './types';
 
+/** feel27: the storm-break's light: seconds to come up, and how far the island's gloom lifts. */
+const DAWN_S = 0.9;
+const DAWN_LIFT = 0.9;
+const dawnEase = (k: number): number => k * k * (3 - 2 * k);
+
 export function mountLayer(fx: FxCore): FxLayer & { debug: FxDebug; warm(): void } {
   const {
     addLight,
@@ -67,6 +72,11 @@ export function mountLayer(fx: FxCore): FxLayer & { debug: FxDebug; warm(): void
       pushDir.clear();
       fx.units = new Map();
       fx.clearing = 0;
+      // feel27: a won shore stays sunlit while its state stands (a skip lands here too).
+      const r = b?.result;
+      fx.dawn =
+        r?.outcome === 'won' && (r.reason === 'shoreCleared' || r.reason === 'survived') ? 1 : 0;
+      if (fx.dawn === 0) fx.dawnK = 0;
       if (!b) {
         storm.setCard(null);
         storm.snap();
@@ -77,6 +87,7 @@ export function mountLayer(fx: FxCore): FxLayer & { debug: FxDebug; warm(): void
       overlays.sync(b);
       storm.setCard(b.almanac.current);
       storm.snap();
+      if (fx.dawn > 0) storm.breakStorm();
       const boss = b.units.find((u) => u.size === 2 && u.phase === 2);
       storm.engine = boss ? 2 : 1;
     },
@@ -157,15 +168,20 @@ export function mountLayer(fx: FxCore): FxLayer & { debug: FxDebug; warm(): void
       fx.dimLeft = Math.max(0, fx.dimLeft - dt);
       mix.update(dt);
       fx.clearing = Math.max(0, fx.clearing - dt / 3.5);
+      // feel27: the light comes up over about a second (at once under reduced motion).
+      if (fx.dawnK !== fx.dawn)
+        fx.dawnK = fx.still ? fx.dawn : Math.min(fx.dawn, fx.dawnK + dt / DAWN_S);
     },
 
     render(frame: Frame) {
       // Lights: the board's, flashed by the sky, plus fx's charge lights.
       mix.flash = sky.value;
       mix.gloom =
-        -0.6 * Math.sin(Math.min(1, fx.clearing) * Math.PI) +
+        -0.6 * Math.sin(Math.min(1, fx.clearing) * Math.PI) -
+        DAWN_LIFT * dawnEase(fx.dawnK) +
         // The wind-up's breath in: the sky dims ~15% and comes back with the strike.
         (fx.dimLeft > 0 ? 0.45 * Math.sin((1 - fx.dimLeft / fx.dimLen) * Math.PI * 0.5) : 0);
+      mix.warm = dawnEase(fx.dawnK);
       mix.begin(frame.lights);
       const cr = C.charge[0];
       const cg = C.charge[1];

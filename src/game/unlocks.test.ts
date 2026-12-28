@@ -19,6 +19,7 @@ import {
   revealOf,
   UNLOCKS_SLOT,
   UNLOCKS_VERSION,
+  unlockMeter,
   unlockRows,
   unseenUnlocks,
 } from './unlocks';
@@ -28,6 +29,43 @@ const first = table.unlocks[0]!;
 const dusk = table.unlocks.find((u) => u.scheme === 'dusk')!;
 const open = (storage: MemoryStorage) =>
   createUnlocksSave({ storage, debounceMs: 0, autoFlush: false });
+
+describe('the unlock meter (feel27)', () => {
+  const steps = table.unlocks.map((u) => u.stars);
+
+  it('counts pips from the last unlock reached to the next one', () => {
+    expect(unlockMeter(table, 0)).toMatchObject({ pips: steps[0], lit: 0, fresh: 0 });
+    const m = unlockMeter(table, 3, 3)!;
+    expect(m).toMatchObject({ id: first.id, got: 3, need: steps[0], pips: steps[0], lit: 3 });
+    expect(m.fresh).toBe(3);
+    const second = unlockMeter(table, steps[0]! + 2, 1)!;
+    expect(second.pips).toBe(steps[1]! - steps[0]!);
+    expect(second).toMatchObject({ lit: 2, fresh: 1, need: steps[1] });
+  });
+
+  it('a win that crossed an unlock pops only its stars past it', () => {
+    const m = unlockMeter(table, steps[0]! + 1, 3)!;
+    expect(m).toMatchObject({ lit: 1, fresh: 1 });
+    expect(unlockMeter(table, steps[0]!, 2)).toMatchObject({ lit: 0, fresh: 0 });
+  });
+
+  it('never more fresh than lit, never negative; null once everything is earned', () => {
+    expect(unlockMeter(table, 2, 99)?.fresh).toBe(2);
+    expect(unlockMeter(table, 2, -4)?.fresh).toBe(0);
+    expect(unlockMeter(table, 2, Number.NaN)?.fresh).toBe(0);
+    expect(unlockMeter(table, steps.at(-1)!)).toBeNull();
+    for (let s = 0; s < steps.at(-1)!; s++) {
+      const m = unlockMeter(table, s, 3)!;
+      expect(m.lit).toBeGreaterThanOrEqual(0);
+      expect(m.lit).toBeLessThan(m.pips);
+      expect(m.need - m.got).toBe(m.pips - m.lit);
+    }
+  });
+
+  it('leaves the thresholds as the table has them (D-074)', () => {
+    expect(steps).toEqual([6, 15, 24, 33, 45]);
+  });
+});
 
 describe('star thresholds (unlocks21)', () => {
   it('nothing at 0 stars; the first exactly at its threshold', () => {

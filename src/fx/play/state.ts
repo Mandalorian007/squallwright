@@ -136,6 +136,8 @@ export function mountState(fx: FxCore, renderer: Renderer, render: RenderLayer):
   fx.chainFrom = new Map<number, Coord>();
   /** A "clearing" after Calm: the sun lifts for a moment. */
   fx.clearing = 0;
+  fx.dawn = 0;
+  fx.dawnK = 0;
   /** The hero's wind-up dims the sky a breath (feel7 B1): seconds left of it, and its length. */
   fx.dimLeft = 0;
   fx.dimLen = 1;

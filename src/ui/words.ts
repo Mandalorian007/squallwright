@@ -863,7 +863,7 @@ export const regionBossKey = (region: string | null | undefined): string =>
   (region ? REGION_BOSS[region] : undefined) ?? '';
 
 /** A region boss's display name (`words.bossName`: "The Anchor"), or null. */
-function bossName(region: string | null | undefined): string | null {
+export function bossName(region: string | null | undefined): string | null {
   const key = regionBossKey(region);
   return key && hasCopy(`words.bossName.${key}`) ? tx(`words.bossName.${key}`) : null;
 }

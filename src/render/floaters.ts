@@ -200,6 +200,8 @@ const CSS = `
 .sw-ribbon[data-tone="you"] { background: linear-gradient(180deg, #5ab8ff, var(--sw-friendly, ${C.friendly}) 55%, #1f6fd1); }
 .sw-ribbon[data-tone="foe"] { background: linear-gradient(180deg, #ff5a64, var(--sw-threat, ${C.threat}) 55%, #a3151f); }
 .sw-ribbon[data-tone="gold"] { background: linear-gradient(180deg, #ffe07a, var(--sw-gold, ${C.gold}) 55%, #e08a00); }
+/* feel27: the won battle's ribbon rides above the board, clear of the bonus-star stamp on it. */
+.sw-ribbon[data-tone="win"] { top: 15.5%; background: linear-gradient(180deg, #ffe07a, var(--sw-gold, ${C.gold}) 55%, #e08a00); }
 .sw-ribbon > span { font-family: ${FONT_DISPLAY}; font-weight: 900; font-size: 44px; color: #fff;
   text-transform: uppercase; letter-spacing: 0.04em; ${stroke(4)} }
 .sw-ribbon[hidden] { display: none; }
@@ -389,8 +391,8 @@ export function popBox(kind: PopKind, word: string, size = 0): { w: number; h: n
   };
 }
 
-/** A ribbon's colour: you (blue), foe (red), gold (the weather). */
-export type RibbonTone = 'you' | 'foe' | 'gold';
+/** A ribbon's colour: you (blue), foe (red), gold (the weather), win (gold, over a won board). */
+export type RibbonTone = 'you' | 'foe' | 'gold' | 'win';
 
 /** The live layer: the module-level `ribbon()` and `shakeScreen()` speak to it. */
 let live: Floaters | null = null;

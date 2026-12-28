@@ -28,6 +28,8 @@ export class LightMix {
   flash = 0;
   /** A soft darkening of the island (0..1), for a storm's heavy moments. Unused at 0. */
   gloom = 0;
+  /** feel27: a warm lift of the sun and the ambient (0..1): the storm breaks over a won shore. */
+  warm = 0;
 
   constructor() {
     for (let i = 0; i < MAX_POINT_LIGHTS; i++) this.pool.push(own());
@@ -91,17 +93,18 @@ export class LightMix {
     const L = this.lights;
     const f = this.flash;
     const g = 1 - 0.35 * this.gloom;
+    const w = this.warm;
     const a = src.ambient;
-    L.ambient[0] = a[0]! * (1 + 2.2 * f) * g;
-    L.ambient[1] = a[1]! * (1 + 2.2 * f) * g;
-    L.ambient[2] = a[2]! * (1 + 2.2 * f) * g;
+    L.ambient[0] = a[0]! * (1 + 2.2 * f) * g * (1 + 0.3 * w);
+    L.ambient[1] = a[1]! * (1 + 2.2 * f) * g * (1 + 0.26 * w);
+    L.ambient[2] = a[2]! * (1 + 2.2 * f) * g * (1 + 0.12 * w);
     if (a.length > 3) L.ambient[3] = a[3]!;
     const s = src.sun;
     L.sun.direction = s.direction;
     const sc = s.color;
-    this.sunColor[0] = sc[0]! * (1 + 1.4 * f) * g;
-    this.sunColor[1] = sc[1]! * (1 + 1.4 * f) * g;
-    this.sunColor[2] = sc[2]! * (1 + 1.4 * f) * g;
+    this.sunColor[0] = sc[0]! * (1 + 1.4 * f) * g * (1 + 0.9 * w);
+    this.sunColor[1] = sc[1]! * (1 + 1.4 * f) * g * (1 + 0.74 * w);
+    this.sunColor[2] = sc[2]! * (1 + 1.4 * f) * g * (1 + 0.42 * w);
     L.sun.color = this.sunColor;
     L.sun.shadow = s.shadow;
     L.sun.layers = s.layers;

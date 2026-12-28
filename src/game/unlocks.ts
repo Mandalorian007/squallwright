@@ -128,6 +128,42 @@ export function nextUnlock(table: UnlockTable, stars: number): UnlockDef | null 
   return best;
 }
 
+/**
+ * feel27: the reward's unlock meter, one pip per star between the last unlock earned and the next
+ * one. `stars` is the record's total after the win, `gained` what this win added to it.
+ *   pips   stars from the last threshold reached (0 if none) to the next one
+ *   lit    of those, how many the record holds
+ *   fresh  of the lit ones, how many this win earned (they pop in); a win that crossed an unlock
+ *          counts only its stars past that threshold
+ * Null when every unlock is earned. Thresholds come from the table as they are (D-074).
+ */
+export interface UnlockMeter {
+  id: string;
+  got: number;
+  need: number;
+  pips: number;
+  lit: number;
+  fresh: number;
+}
+
+export function unlockMeter(table: UnlockTable, stars: number, gained = 0): UnlockMeter | null {
+  const next = nextUnlock(table, stars);
+  if (!next) return null;
+  let from = 0;
+  for (const u of table.unlocks) if (u.stars <= stars && u.stars > from) from = u.stars;
+  const got = Math.max(0, Math.floor(stars));
+  const lit = got - from;
+  const add = Number.isFinite(gained) ? Math.max(0, Math.floor(gained)) : 0;
+  return {
+    id: next.id,
+    got,
+    need: next.stars,
+    pips: next.stars - from,
+    lit,
+    fresh: Math.min(lit, add),
+  };
+}
+
 /** Earned and not yet revealed, in table order. */
 export function unseenUnlocks(table: UnlockTable, stars: number, rec: UnlocksRecord): UnlockDef[] {
   return earnedUnlocks(table, stars).filter((u) => !rec.seen.includes(u.id));

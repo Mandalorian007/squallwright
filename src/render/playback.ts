@@ -118,6 +118,24 @@ const COMBO_STEPS = 3;
 const PEAK_STOP_MS = 120;
 const PEAK_KICK_PX = 7;
 const PEAK_PUSH_MS = 450;
+/**
+ * feel27 (the finisher): the kill that clears the shore is the battle's biggest blow. It holds
+ * the frame longest (MAX_HOLD still caps it), kicks hardest short of a boss, and the camera
+ * pushes in on it and stays in while the storm breaks. Words only under reduced motion.
+ */
+export const FINISH_STOP_MS = 200;
+const FINISH_KICK_PX = 10;
+const FINISH_PUSH_MS = 1500;
+/**
+ * feel27 (the storm breaks): a battle won with no boss. The beat the queue waits for, s; the
+ * gold ribbon's time on the stage, ms; and the heroes' cheer (two hops, each wright a step
+ * after the last).
+ */
+export const WIN_BEAT = 0.5;
+export const WIN_RIBBON_MS = 1250;
+const CHEER_T = 0.62;
+const CHEER_H = 0.3;
+const CHEER_STEP = 0.09;
 /** How a death plays (`Anim.ax` of a 'die'). */
 const SUNK = 0;
 const SHATTERED = 1;
@@ -192,6 +210,10 @@ export const JUICE_WORDS = {
   /** beat9: the small mark on each of them. */
   get safe(): string {
     return t('juice.safe');
+  },
+  /** feel27: the battle is won and the town stands: the gold ribbon. */
+  get townSafe(): string {
+    return t('juice.townSafe');
   },
   /** depth24: the peak's words come from copy ("DOUBLE!", "CHAIN ×3"). */
   get combo(): string {
@@ -328,7 +350,8 @@ type AnimKind =
   | 'surface'
   | 'shake'
   | 'flash'
-  | 'lunge';
+  | 'lunge'
+  | 'cheer';
 
 interface Anim {
   kind: AnimKind;
@@ -426,6 +449,8 @@ export class Playback {
    * and its fall are often separate beats) and cleared when the queue settles (`synced`).
    */
   private readonly pushes = new Map<UnitId, Extract<GameEvent, { type: 'push' }>>();
+  /** feel27: Drowned whose death has played since the last sync (the finisher's count). */
+  private readonly downed = new Set<UnitId>();
   private readonly landAt = new Map<UnitId, number>();
   /** beat9: what dealt each unit's last blow this dispatch (its death's callout). */
   private readonly lastSrc = new Map<UnitId, string>();
@@ -514,6 +539,7 @@ export class Playback {
    * Mid-turn (an undo) an existing snapshot is kept: it is the turn's start.
    */
   synced(phase: string, turnStart: boolean): void {
+    this.downed.clear();
     this.pushes.clear();
     this.lastSrc.clear();
     this.mine = phase === 'player';
@@ -615,6 +641,34 @@ export class Playback {
     if (mode === 2) return ms / 1000;
     if (mode === 1) return kill ? 0.03 : 0;
     return hitStopMs(s) / 1000;
+  }
+
+  /**
+   * feel27: is this Drowned's death the one that clears the shore? True for the last Drowned to
+   * go down in a dispatch that wins by `shoreCleared` (a boss's fall has its own set-piece).
+   */
+  private finishes(state: GameState, id: UnitId): boolean {
+    this.downed.add(id);
+    const r = state.battle?.result;
+    if (r?.outcome !== 'won' || r.reason !== 'shoreCleared') return false;
+    const units = this.model.units;
+    for (let i = 0; i < units.length; i++) {
+      const v = units[i]!;
+      if (v.side === 'drowned' && !v.gone && !this.downed.has(v.id)) return false;
+    }
+    return true;
+  }
+
+  /** feel27: every wright still standing hops twice, one a step after the other. */
+  private cheer(): void {
+    if (this.reduced) return;
+    const units = this.model.units;
+    let n = 0;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i]!;
+      if (u.gone || u.side !== 'wright' || u.hp <= 0) continue;
+      this.add('cheer', this.clock + 0.12 + CHEER_STEP * n++, CHEER_T, u);
+    }
   }
 
   /** bossfeel15: schedule a camera push-in on tile (x, y) for `ms` at clock time `t`. */
@@ -1079,6 +1133,28 @@ export class Playback {
             // A boss going down: its own big kick and stop (feel7 A1/A3).
             if (isBossUnit(u)) {
               hold += this.impactAt(a.start, 0, u, 0, true, 'death', null, false, e.at.x, e.at.y);
+            } else if (this.finishes(state, u.id)) {
+              // feel27: the blow that clears the shore.
+              hold += this.impactAt(
+                a.start,
+                2,
+                null,
+                0,
+                false,
+                'death',
+                null,
+                false,
+                0,
+                0,
+                FINISH_STOP_MS,
+              );
+              this.impactAt(a.start, 3, null, 0, false, 'death', null, false, 0, 0, FINISH_KICK_PX);
+              this.pushAt(
+                a.start,
+                e.at.x + (u.size - 1) / 2,
+                e.at.y + (u.size - 1) / 2,
+                FINISH_PUSH_MS,
+              );
             } else if (
               (this.actionKills === 2 && this.mine) ||
               (this.actionKills === 1 &&
@@ -1375,7 +1451,13 @@ export class Playback {
             this.struck.clear();
             this.later.length = 0;
             this.juice?.clear();
-          } else if (this.aimed.size > 0) this.resolveSaved(0.1);
+          } else {
+            if (this.aimed.size > 0) this.resolveSaved(0.1);
+            // feel27: the storm breaks. The town's word in gold, and every hero standing cheers.
+            j?.ribbon(JUICE_WORDS.townSafe, 'win', WIN_RIBBON_MS);
+            this.cheer();
+            end = Math.max(end, this.clock + WIN_BEAT);
+          }
           // Polish5 (critic5 #3): nothing rises after the last blow; the spawn marks go before
           // the boss-down FX play over them.
           m.spawns = [];
@@ -1674,6 +1756,14 @@ export class Playback {
       case 'fall': {
         if (!u) break;
         fallAt(u, a, f, this.reduced);
+        break;
+      }
+      case 'cheer': {
+        if (!u) break;
+        // Two hops, the second a little lower.
+        const h = f < 0.5 ? 1 : 0.6;
+        u.lift = Math.abs(Math.sin(f * 2 * Math.PI)) * CHEER_H * h;
+        if (f >= 1) u.lift = 0;
         break;
       }
       case 'lunge': {
