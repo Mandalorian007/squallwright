@@ -257,6 +257,7 @@ export function mountScene(scene: BattleCore): void {
     scene.sel = NO_SELECTION;
     scene.ended = false;
     scene.winHold = 0;
+    scene.resultHold = null;
     scene.onward = null;
     scene.applySelection(NO_SELECTION, false);
     scene.showForecast(scene.startState);

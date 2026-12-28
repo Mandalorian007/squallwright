@@ -1238,7 +1238,7 @@
     "bumpsShatters": "{who} choca y se rompe, recibe {n}",
     "atEdge": "{who} está en el borde",
     "dropsChasm": "tira a {who} al abismo",
-    "rimKills": "estrella a {who} contra el borde y lo elimina",
+    "rimKills": "lanza a {who} contra el borde y lo elimina",
     "rimBumps": "{who} choca contra el borde, recibe {n}",
     "nothingMoves": "nada se mueve",
     "iced": "el agua se vuelve hielo",
@@ -1880,7 +1880,8 @@
       "nextIn": "Próxima tormenta en {h} h {m} min.",
       "risk": "Tu racha diaria va en {days}. Juega hoy para no perderla.",
       "ariaRisk": "Racha diaria: {days}. Juega hoy o empieza de cero.",
-      "ariaSafe": "Racha diaria: {days}. A salvo por hoy. Vuelve mañana."
+      "ariaSafe": "Racha diaria: {days}. A salvo por hoy. Vuelve mañana.",
+      "ended": "Tu racha acabó en {days}: empieza otra hoy."
     },
     "oneMore": {
       "kicker": "¿Una más?",

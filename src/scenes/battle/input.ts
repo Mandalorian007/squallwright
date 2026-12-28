@@ -87,6 +87,13 @@ export function mountInput(scene: BattleCore): void {
       scene.exit(scene.onward);
       return;
     }
+    // fix29a: and a tap during a daily's or replay's win beat opens its result at once.
+    const held = scene.resultHold;
+    if (held && !scene.queue.busy) {
+      scene.resultHold = null;
+      held.go();
+      return;
+    }
     // bossfeel15: a tap during a boss's fall (its set-piece) skips the rest and goes on.
     if (scene.queue.busy && scene.bossFallNow()) {
       scene.skipFall = true;

@@ -61,6 +61,7 @@ export function mountState(hud: HudCore): void {
   hud.turnedIn = null;
   /** bossfeel15: the boss set-piece banner, waiting for the killing blow to land (s). */
   hud.fallIn = null;
+  hud.heldResult = null;
   hud.disposed = false;
 
   hud.pointer = (e: PointerEvent) => {

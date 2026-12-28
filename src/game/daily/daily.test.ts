@@ -352,3 +352,45 @@ describe('daily stars from a record saved before stars (D-032)', () => {
     expect(starsOfResult({ ...base, housesSaved: 2, won: true })).toBe(1);
   });
 });
+
+describe('fix29a (panel23e #2): daily stars follow D-087, as the battles do', () => {
+  // The bonus pill said Missed, yet the result read ★★★: the daily scored by houses alone.
+  const won = (over: (b: BattleState) => void): DailyResult => {
+    let g = rules.newRun({ seed: 'daily-d087', mode: 'standard', date: null });
+    g = rules.applyAction(g, { type: 'chooseRegion', region: 'reedwater' }).state;
+    const b = structuredClone(g.battle!);
+    b.bonus = { kind: 'bumpKill', n: 1, count: 0 };
+    b.stats.housesHit = 0;
+    over(b);
+    b.phase = 'won';
+    b.result = { outcome: 'won', reason: 'shoreCleared' } as never;
+    return dailyResult({ date: '2026-12-18', mapId: b.mapId }, b);
+  };
+
+  it('a clean win with the bonus missed is two stars, not three', () => {
+    const r = won((b) => {
+      b.bonus = { ...b.bonus!, failed: true };
+    });
+    expect(r.stars).toBe(2);
+    expect(starsOfResult(r)).toBe(2);
+    expect(shareText(r, 14)).toContain('★★☆');
+    expect(shareText(r, 14)).not.toContain('★★★');
+  });
+
+  it('a clean win with the bonus met is three; a house hit takes one', () => {
+    expect(won((b) => (b.bonus = { ...b.bonus!, done: true })).stars).toBe(3);
+    const hit = won((b) => {
+      b.bonus = { ...b.bonus!, done: true };
+      b.stats.housesHit = 1;
+    });
+    expect(hit.stars).toBe(2);
+  });
+
+  it('a win with the bonus missed and a house hit is one star; a loss none', () => {
+    expect(
+      won((b) => {
+        b.stats.housesHit = 2;
+      }).stars,
+    ).toBe(1);
+  });
+});

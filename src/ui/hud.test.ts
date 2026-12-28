@@ -785,6 +785,12 @@ describe('HUD', () => {
 
   it('a battle with no run does not claim to be saved (qa 16)', () => {
     hud.play([{ type: 'battleWon', reason: 'survived' } as GameEvent], state);
+    // fix29a: a win with no run screen next holds its panel for the scene's win beat.
+    expect(q('.sw-result')).toBeNull();
+    expect(q('.sw-banner')?.hasAttribute('data-on')).toBe(true);
+    expect(hud.openHeldResult?.()).toBe(true);
+    expect(q('.sw-banner')?.hasAttribute('data-on')).toBe(false);
+    expect(hud.openHeldResult?.()).toBe(false);
     const text = document.body.textContent ?? '';
     expect(text).toContain(t('words.stats.townHits'));
     expect(text).not.toContain(t('words.foot.saved'));
@@ -801,6 +807,7 @@ describe('HUD', () => {
       ] as GameEvent[],
       state,
     );
+    hud.openHeldResult?.();
     const text = document.body.textContent ?? '';
     expect(text).toContain(t('words.stats.townHits'));
     expect(text).toContain(`${t('words.town')} +1`);
@@ -1349,6 +1356,7 @@ describe('depth24: bonus chip, intro line, Tempest Hint', () => {
     expect(document.querySelector('[data-testid="bonus-earned"]')?.textContent).toBe(
       t('battle.bonus.earned'),
     );
+    hud.openHeldResult?.();
     // The result's stars: the bonus's own star (the last lit one) is the one marked to shimmer.
     const on = [...document.querySelectorAll<HTMLElement>('.sw-result__star[data-on]')];
     expect(on.length).toBeGreaterThan(1);
