@@ -62,6 +62,10 @@ export function mountRender(hud: HudCore): void {
       flag(el, 'lit', i < reach);
     });
     renderBonus(b);
+    // Empty while off, so the slot's own text stays "Turn 2 of 5".
+    const tempest = b.difficulty === 'tempest';
+    text(hud.turnLevel, tempest ? t('difficulty.levels.tempest.name') : '');
+    show(hud.turnLevel, tempest);
     const goals = battleGoals(b).map((g) => goalText(g).toLowerCase());
     // critic5 #13: the final reads "Turn 1 · Final", as a boss fight reads "Turn 1 · Boss".
     show(hud.turnBoss, b.turnLimit <= 0 && (b.kind === 'boss' || b.kind === 'final'));
@@ -95,7 +99,7 @@ export function mountRender(hud: HudCore): void {
    * short ("Chasm drop 1/2"), its name says it in full with where it stands. Hidden with no bonus
    * (an old save). fix25a (panel23c): a labelled pill everywhere ("★ Chasm drop 0/2"), shown in the
    * tutorial's battle too (only its calm-turn line is held back there, `bonusOff`); the moment
-   * it is met it stamps "Bonus ★ earned" with the star sting; a miss is the quiet ✕ alone.
+   * it is met it stamps "Bonus ★ earned" with the star sting; a miss is the quiet "Missed" tag (fix26b).
    */
   function renderBonus(b: BattleState): void {
     const state = bonusChip(b);
@@ -125,9 +129,12 @@ export function mountRender(hud: HudCore): void {
       chip.append(
         h('span', { class: 'sw-turn__bonuslabel' }),
         h('span', { class: 'sw-turn__bonusnum' }),
+        h('span', { class: 'sw-turn__bonusmiss' }),
       );
     text(chip.children[0] as HTMLElement, full);
     text(chip.children[1] as HTMLElement, counted ? `${Math.min(b.bonus.count, n)}/${n}` : '');
+    // fix26b (panel23d #6): a miss says so in a word ("Missed") instead of a struck-through ✕.
+    text(chip.children[2] as HTMLElement, state === 'failed' ? t('battle.bonus.state.failed') : '');
     const label = t('battle.bonus.aria', {
       goal: bonusLine(b.bonus),
       state: t(`battle.bonus.state.${state}`),

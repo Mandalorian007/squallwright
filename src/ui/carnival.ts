@@ -29,6 +29,14 @@ const HEART =
  * at Larger than at Normal. A large step never shrinks a label; the scale here is max(1, ...).
  */
 const LT = ':root[data-sw-text]';
+/**
+ * fix26b (panel23d #3): at Larger (130 %) the capped chrome above still floors every scaled size
+ * at this many px (css-prefs `--sw-text-floor`), so the bonus pill, the prompt and the weather
+ * words read about 15 px, not 13; the uncapped text (sheets, the result, the bonus card) takes the
+ * full step.
+ */
+export const CAPPED_FLOOR_PX = 15;
+const LARGER = ':root[data-sw-text="130"]';
 const AIM = '.tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden]))';
 const LARGE_FIT_CSS = `
 ${LT} ${PP} .tc-region[data-region="top"], ${LT} ${PP} .tc-region[data-region="captionLane"],
@@ -58,6 +66,28 @@ ${LT} ${PL} .sw-wcard__state { --tc-text-scale: 1; white-space: normal; }
 ${LT} ${PL} .sw-abil__head > .sw-abil__who { white-space: normal; overflow: visible; --tc-text-scale: 1; line-height: 1.05; }
 ${LT} ${PL} .sw-ctl .sw-hb { --tc-text-scale: 1; }
 ${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { --tc-text-scale: 1; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
+${LARGER} ${PP} .tc-region[data-region="top"], ${LARGER} ${PP} .tc-region[data-region="captionLane"],
+${LARGER} ${PP} .tc-region[data-region="bottom"], ${LARGER} ${PL} .sw-read, ${LARGER} ${PL} .sw-turn,
+${LARGER} ${PL} .sw-alm__band { --sw-text-floor: ${CAPPED_FLOOR_PX}px; }
+/* The fixed-size buttons (CONFIRM, END TURN) keep their capped faces: a 15 px floor clipped
+   CONFIRM's "Can take back" line at 375x667 and 390x844 (a11y23). */
+${LARGER} ${PP} .sw-abil__confirm, ${LARGER} ${PP} .sw-end { --sw-text-floor: 0px; }
+/* Spanish's longer weather card ("Próximo: Lluvia") spilled the portrait top bar at a 15 px floor
+   (fix25a, 375x667 and 390x844): there it keeps its capped sizes. */
+${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 0px; }
+/* The floor is for read chrome only: board badges (spawn words, scaled to their tile) and the
+   landscape turn box's small "Boss" line keep their drawn sizes (i18n22 xx, fix26b e2e). */
+.sw-bdg, ${PL} .sw-turn__boss { --sw-text-floor: 0px; }
+/* The spawn words are fitted to their tile (overlays-dom), so they do not grow with Larger either:
+   at 130 % "rise here, then move" spilled its 100 px box on the calm turn (on main too). */
+.sw-bdg--spawn { --tc-text-scale: 1; }
+/* Non-English turn counts keep their 13 px landscape size (a longer "Turn 2 of 5" wrapped down). */
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__head { --sw-text-floor: 0px; }
+@media (max-width: 700px) {
+  ${LT} ${PL} .sw-wcard { --tc-text-scale: 1; }
+  ${LT} ${PL} .sw-wcard__hp { gap: 1px; }
+  ${LT} ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; hyphens: auto; }
+}
 `;
 
 /** The HUD's tokens (game/hud-tokens.ts, the one token file): kept under this name for howto.ts. */
@@ -463,6 +493,10 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
   white-space: normal; overflow: visible; text-overflow: clip; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { font-size: 12px; line-height: 1.05;
   overflow: visible; overflow-wrap: anywhere; }
+/* fix26b: Tempest drops the Hint, and es "Último paso" spilled its narrow Undo at 640x360. */
+@media (max-width: 700px) {
+  :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { white-space: normal; hyphens: auto; }
+}
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__text,
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-turn__num { font-size: 13px; }
@@ -540,15 +574,36 @@ ${PL} .sw-bonus-card { top: calc(env(safe-area-inset-top, 0px) + 52px); left: au
 .sw-turn__bonus::before { content: '★'; color: var(--sc-gold); }
 .sw-turn__bonus[data-state="done"]::before { color: var(--sc-ink); }
 .sw-turn__bonus[data-state="done"]::after { content: '✓'; }
-.sw-turn__bonus[data-state="failed"]::before { color: rgba(221, 210, 179, 0.45); }
-.sw-turn__bonus[data-state="failed"]::after { content: '✕'; }
-.sw-turn__bonus[data-state="failed"] { opacity: 0.85; }
-.sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { text-decoration: line-through; text-decoration-thickness: 1px; }
+/* fix26b (panel23d #6): a missed goal is a hollow star, the goal still readable, and a small
+   "Missed" tag (battle.bonus.state.failed) in place of the struck-through ✕. */
+.sw-turn__bonus[data-state="failed"]::before { content: '☆'; color: rgba(221, 210, 179, 0.7); }
+.sw-turn__bonusmiss:empty { display: none; }
+.sw-turn__bonusmiss { flex: 0 0 auto; margin-left: 3px; padding: 0 5px; border-radius: 999px;
+  background: rgba(190, 74, 58, 0.9); color: #fff4ea; font-size: 0.85em; font-weight: 900; line-height: 1.35; }
+.sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { color: rgba(221, 210, 179, 0.85); }
 ${PL} .sw-turn { position: relative; }
 ${PL} .sw-turn__bonus { position: absolute; right: calc(100% + 6px); top: 50%; transform: translateY(-50%);
   margin: 0; font-size: 12px; padding: 3px 8px 3px 6px; background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92));
   border: 2px solid rgba(6, 15, 18, 0.8); box-shadow: var(--sc-glass-shadow); color: var(--sc-text); }
 ${PL} .sw-turn__bonus[data-state="done"] { background: var(--sc-heal); color: var(--sc-ink); }
+/* fix26b (panel23d #4): a small "Tempest" tag in the turn slot while that level is on. */
+.sw-turn__level[hidden] { display: none; }
+.sw-turn__level { display: block; font-family: var(--sw-font-body); font-size: 10px; font-weight: 900; line-height: 1.1;
+  letter-spacing: 0.04em; text-transform: uppercase; color: #f2b48a; white-space: nowrap; }
+${PP} .sw-turn__level { grid-column: 1 / -1; }
+/* fix26b (panel23d #2): landscape showed neither the stars in reach nor the battle's name (portrait
+   reads both in its badge). They sit as a small tab under the turn box, as the daily tab does. */
+${PL} .sw-turn__stars { display: flex; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
+  gap: 0; padding: 1px 4px; border-radius: 6px; background: var(--sc-line); line-height: 1; pointer-events: none;
+  --tc-text-scale: 1; --sw-text-floor: 0px; }
+${PL} .sw-turn__aim[data-name], ${PL} .sw-turn__level { display: block; position: absolute;
+  right: calc(100% + 6px); top: calc(50% + 16px); padding: 3px 7px; border-radius: 8px; background: var(--sc-line);
+  color: var(--sc-gold); pointer-events: none; font-family: var(--sw-font-body); font-size: 11px; font-weight: 800;
+  line-height: 1; white-space: nowrap; text-transform: none; letter-spacing: 0; }
+${PL} .sw-turn__level { color: #f2b48a; text-transform: uppercase; letter-spacing: 0.04em; }
+${PL} .sw-turn__aim[data-name]:not([hidden]) ~ .sw-turn__level { top: calc(50% + 38px); }
+${PL} .sw-turn__level[hidden] { display: none; }
+${PL} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__stars { display: none; }
 ${PP} .sw-turn__text { display: grid; grid-template-columns: auto; justify-content: center;
   justify-items: center; align-items: center; row-gap: 1px; }
 ${PP} .sw-turn__bonus { grid-column: 1 / -1; margin: 0; font-size: 12px; padding: 0 4px 0 3px; gap: 1px;

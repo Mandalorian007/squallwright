@@ -9,6 +9,7 @@ import {
   downWord,
   heroDownLine,
   heroDowns,
+  keepStar,
   outcomeChips,
   outcomeParts,
   outcomeWords,
@@ -402,5 +403,16 @@ describe('ally8: the preview warns before a hero goes down', () => {
         ).toEqual([...downed].sort());
       }
     }
+  });
+});
+
+describe('fix26b: a bonus tag never leaves its star alone on a line', () => {
+  it('the spaces beside ★ are unbreakable, in both languages', () => {
+    for (const k of ['earns', 'plus', 'loses'] as const) {
+      const out = keepStar(t(`battle.bonus.tag.${k}`));
+      expect(out).not.toMatch(/ \u2605|\u2605 /);
+      expect(out.replace(/\u00a0/g, ' ')).toBe(t(`battle.bonus.tag.${k}`));
+    }
+    expect(keepStar('Consigue \u2605')).toBe('Consigue\u00a0\u2605');
   });
 });

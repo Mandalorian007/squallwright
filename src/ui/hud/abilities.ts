@@ -11,7 +11,14 @@ import { abilityIcon, iconSvg, setIcon } from '../glyphs';
 import { createHeroPanel } from '../hero-panel';
 import { createKitStrip, type KitState } from '../kit-card';
 import { HERO_PANEL_MIN } from '../layout';
-import { bonusTag, heroDownLine, heroDowns, outcomeChips, outcomeWords } from '../outcome';
+import {
+  bonusTag,
+  heroDownLine,
+  heroDowns,
+  keepStar,
+  outcomeChips,
+  outcomeWords,
+} from '../outcome';
 import {
   ABILITY_NAME,
   ABILITY_SHORT,
@@ -382,7 +389,8 @@ export function mountAbilities(hud: HudCore): void {
       const outcome = pending
         ? [
             outcomeWords(b, hud.actionPreview?.events ?? [], a === 'draft' ? 'pulls' : 'pushes'),
-            tag?.text ?? '',
+            // fix26b: "Earns ★" wraps as one word (no lone ★ on its own line).
+            tag ? keepStar(tag.text) : '',
           ]
             .filter(Boolean)
             .join(' · ')

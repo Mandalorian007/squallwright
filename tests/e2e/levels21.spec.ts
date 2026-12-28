@@ -149,7 +149,10 @@ test('win a battle, replay it from the Battles list, beat the record', async ({ 
   const row = tid(page, `battle-${mapId}`);
   await expect(row).toHaveAttribute('data-stars', '2');
   await expect(tid(page, 'battle-mill-dam')).toHaveAttribute('data-locked', '');
-  await expect(row.locator('.sw-levels__earn')).toHaveText(copy('words.stars.toEarn'));
+  // fix26b (panel23d #4): the row names the goal still to earn: the win hit a house.
+  await expect(row.locator('.sw-levels__earn')).toHaveText(
+    copy('words.stars.toEarnGoal', { goal: copy('battle.goal.houses') }),
+  );
   await expect(tid(page, 'battle-list-total')).toContainText('2'); // literal: a number
   await animationsDone(page);
   await shot(page, 'levels21/list-390x844');

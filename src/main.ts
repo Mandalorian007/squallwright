@@ -93,7 +93,7 @@ import {
 } from './game/unlocks';
 import { heroTint, heroTintedCount, setHeroTint } from './render/units/scheme';
 import { runDifficulty, withDifficulty } from './rules/difficulty';
-import { battleStars } from './rules/goals';
+import { battleGoals, battleStars } from './rules/goals';
 import type { GameState, MapId, RunState, UpgradeId } from './rules/types';
 import type { BattleEndInfo } from './scenes/battle';
 import {
@@ -349,7 +349,9 @@ async function main(root: HTMLElement): Promise<void> {
     const b = s.battle;
     if (daily || !b || b.phase !== 'won' || b.mapId === SANDBOX_MAP) return null;
     const save = battlesSave();
-    return save ? noteWin(save, b.mapId, battleStars(b)) : null;
+    // fix26b: with the goals this win met, so the Battles list can name the one still to earn.
+    const met = battleGoals(b).flatMap((g) => (g.state === 'met' ? [g.id] : []));
+    return save ? noteWin(save, b.mapId, battleStars(b), met) : null;
   };
   /** Stars a saved run earned before the record existed, folded in once at boot. */
   const keepRunStars = (run: RunState | null | undefined) => {

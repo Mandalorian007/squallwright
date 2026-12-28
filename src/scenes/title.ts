@@ -55,6 +55,13 @@ const CSS = `
 .sw-title__pair > .sw-btn { padding-top: 4px; padding-bottom: 4px; line-height: 1.05;
   white-space: nowrap; font-size: clamp(16px, 2.8vmin, 24px); letter-spacing: 0.05em; }
 @media (min-width: 700px) { .sw-title__actions { width: min(100%, 440px); } }
+/* fix26b: Larger text scales this face too (to 21-31 px), so a pair label may take two lines. */
+:root[data-sw-text] .sw-title__pair > .sw-btn { white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
+/* A short landscape phone has no height for two-line pair labels: there the pair keeps its own
+   size (the menu's capped chrome, as D-086 caps the battle's). */
+@media (max-height: 460px) {
+  :root[data-sw-text] .sw-title__pair > .sw-btn { --tc-text-scale: 1; white-space: nowrap; }
+}
 /* Today's squall already played: still there to replay, but quieter, with a tick. */
 .sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
 .sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }

@@ -70,7 +70,24 @@ const KINDS: Readonly<
 };
 
 /** The words, by unit def. Kept short: a card is read in two seconds. */
-const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = Object.fromEntries(
+/**
+ * fix26b (panel23d #3: "doesn't warn that all 3 heroes arrive at once, or that the weather goes
+ * Rain → Frost → Wind"): a mode card's second line, with the weather named as its own cards name
+ * it. Every daily map's deck holds all three (gale-cliffs and rime-fens decks); the deck is
+ * shuffled, so the line names them without promising an order.
+ */
+const modeFoot = (key: string): string | null =>
+  hasCopy(`${key}.foot`)
+    ? tx(`${key}.foot`, {
+        rain: t('intro.weather.rain.name'),
+        frost: t('intro.weather.frost.name'),
+        wind: t('intro.weather.gust.name'),
+      })
+    : null;
+
+const COPY: Readonly<
+  Record<string, Omit<IntroCopy, 'kicker' | 'foot'> & { modeFoot?: string | null }>
+> = Object.fromEntries(
   Object.entries(KINDS).map(([kind, k]) => [
     kind,
     {
@@ -78,7 +95,7 @@ const COPY: Readonly<Record<string, Omit<IntroCopy, 'kicker' | 'foot'>>> = Objec
       line: tx(`${k.key}.line`),
       boss: k.boss,
       ...(k.weather ? { weather: true } : {}),
-      ...(k.mode ? { mode: true } : {}),
+      ...(k.mode ? { mode: true, modeFoot: modeFoot(k.key) } : {}),
     },
   ]),
 );
@@ -99,7 +116,8 @@ export function introCopy(kind: string, met = false): IntroCopy | null {
             : 'intro.kicker.newWeather'
           : 'intro.kicker.newDrowned',
   );
-  return { ...c, kicker, foot: c.boss ? BOSS_FOOT : null };
+  const { modeFoot: mf, ...rest } = c;
+  return { ...rest, kicker, foot: c.boss ? BOSS_FOOT : (mf ?? null) };
 }
 
 /** Every kind that has a card. */

@@ -11,7 +11,8 @@
  * to v`n+1`; empty while v1 is the only version. Pure functions here, plus the store opener.
  */
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
-import type { MapId, RegionId, RunState } from '../rules/types';
+import type { GoalId } from '../rules/goals';
+import type { BonusDef, MapId, RegionId, RunState } from '../rules/types';
 import type { Stars } from './casual';
 import { starsOf } from './stars';
 
@@ -24,6 +25,12 @@ export interface BattleRecord {
   version: number;
   /** Best stars per won map. A map not here has never been won. */
   best: Record<MapId, Stars>;
+  /**
+   * fix26b (panel23d #4): the optional goals each map's wins have met (`battleGoals` ids), all
+   * wins together, so the Battles list can name the one still to earn. Optional: a record saved
+   * before has none, and an older build drops it (no version bump; nothing else changes).
+   */
+  met?: Record<MapId, GoalId[]>;
 }
 
 export type BattlesSave = SaveStore<BattleRecord>;
@@ -31,6 +38,8 @@ export type BattlesSave = SaveStore<BattleRecord>;
 export const emptyBattles = (): BattleRecord => ({ version: BATTLES_VERSION, best: {} });
 
 const isStars = (n: unknown): n is Stars => n === 1 || n === 2 || n === 3;
+const GOAL_IDS: readonly GoalId[] = ['houses', 'quick', 'heroes', 'bonus'];
+const isGoal = (g: unknown): g is GoalId => GOAL_IDS.includes(g as GoalId);
 
 /** A v`n` payload to v`n+1`. */
 export type BattlesMigration = (data: BattleRecord) => BattleRecord;
@@ -63,7 +72,15 @@ export function readBattles(
   if (typeof d.best === 'object' && d.best !== null) {
     for (const [k, n] of Object.entries(d.best)) if (isStars(n)) best[k] = n;
   }
-  return { version: target, best };
+  const met: Record<MapId, GoalId[]> = {};
+  if (typeof d.met === 'object' && d.met !== null) {
+    for (const [k, gs] of Object.entries(d.met)) {
+      if (!Array.isArray(gs)) continue;
+      const ok = [...new Set(gs.filter(isGoal))];
+      if (ok.length) met[k] = ok;
+    }
+  }
+  return Object.keys(met).length ? { version: target, best, met } : { version: target, best };
 }
 
 const isRecord = (v: unknown): v is BattleRecord =>
@@ -98,14 +115,29 @@ export function bestOf(record: BattleRecord, mapId: MapId): 0 | Stars {
   return record.best[mapId] ?? 0;
 }
 
-/** The record with a win added (a new object; the better of the old and new stars is kept). */
-export function withWin(record: BattleRecord, mapId: MapId, stars: number): BattleRecord {
+/**
+ * The record with a win added (a new object; the better of the old and new stars is kept).
+ * `met`: the optional goals this win met (fix26b), added to those of earlier wins.
+ */
+export function withWin(
+  record: BattleRecord,
+  mapId: MapId,
+  stars: number,
+  met: readonly GoalId[] = [],
+): BattleRecord {
   const s: Stars = stars >= 3 ? 3 : stars === 2 ? 2 : 1;
   const old = bestOf(record, mapId);
-  return {
+  const out: BattleRecord = {
     version: BATTLES_VERSION,
     best: { ...record.best, [mapId]: old > s ? (old as Stars) : s },
   };
+  const was = record.met?.[mapId] ?? [];
+  const goals = [...new Set([...was, ...met.filter(isGoal)])];
+  if (record.met || goals.length) {
+    out.met = { ...record.met };
+    if (goals.length) out.met[mapId] = goals;
+  }
+  return out;
 }
 
 /** What a win did to the record: the best before and after it. */
@@ -117,12 +149,18 @@ export interface WinNote {
 }
 
 /** Record a win in the store, flushed at once. Returns what changed. Never throws. */
-export function noteWin(save: BattlesSave | null, mapId: MapId, stars: number): WinNote {
+export function noteWin(
+  save: BattlesSave | null,
+  mapId: MapId,
+  stars: number,
+  met: readonly GoalId[] = [],
+): WinNote {
   const rec = loadBattles(save);
   const before = bestOf(rec, mapId);
-  const next = withWin(rec, mapId, stars);
+  const next = withWin(rec, mapId, stars, met);
   const best = bestOf(next, mapId) as Stars;
-  if (save && best !== before) {
+  const newGoal = (next.met?.[mapId]?.length ?? 0) !== (rec.met?.[mapId]?.length ?? 0);
+  if (save && (best !== before || newGoal)) {
     try {
       save.set(next);
       save.flush();
@@ -167,7 +205,7 @@ export interface ListContent {
     RegionId,
     { id: RegionId; name: string; mapPool: readonly MapId[]; bossMap?: MapId | null }
   >;
-  maps: Record<MapId, { id: MapId; name: string; kind: string; dev?: boolean }>;
+  maps: Record<MapId, { id: MapId; name: string; kind: string; dev?: boolean; bonus?: BonusDef }>;
 }
 
 export interface ListBattle {
@@ -177,6 +215,13 @@ export interface ListBattle {
   best: 0 | Stars;
   /** Won at least once: it can be replayed. */
   unlocked: boolean;
+  /**
+   * fix26b (panel23d #4): the optional goals still to earn, in star order (houses, then the
+   * other), with the map's bonus to word it. Absent when not known (a 2-star win saved before
+   * the record kept goals) or when nothing is missing.
+   */
+  missing?: GoalId[];
+  bonus?: BonusDef;
 }
 
 export interface ListRegion {
@@ -188,6 +233,10 @@ export interface ListRegion {
 /**
  * The Battles list: each region in content order, its pool maps then its boss. Dev maps and maps
  * in no region are left out. Only won battles are unlocked.
+ *
+ * fix26b (panel23d #4): content order, not run order, on purpose: every run deals each region's
+ * battles in its own seeded shuffle (`regionMaps`, R-14.5), so no one order matches "the run";
+ * content order is the same for every player and keeps a battle in one place as the list grows.
  */
 export function battleList(content: ListContent, record: BattleRecord): ListRegion[] {
   const out: ListRegion[] = [];
@@ -198,11 +247,42 @@ export function battleList(content: ListContent, record: BattleRecord): ListRegi
       const m = content.maps[id];
       if (!m || m.dev) continue;
       const best = bestOf(record, id);
-      battles.push({ id, name: m.name, boss: m.kind !== 'battle', best, unlocked: best > 0 });
+      const row: ListBattle = {
+        id,
+        name: m.name,
+        boss: m.kind !== 'battle',
+        best,
+        unlocked: best > 0,
+      };
+      const missing = missingGoals(m, best, record.met?.[id]);
+      if (missing) row.missing = missing;
+      if (m.bonus) row.bonus = m.bonus;
+      battles.push(row);
     }
     if (battles.length) out.push({ id: r.id, name: r.name, battles });
   }
   return out;
+}
+
+/** A won map's optional goals in star order: no house hit, then its bonus (or the old second). */
+function goalIdsOf(m: { kind: string; bonus?: BonusDef }): GoalId[] {
+  return ['houses', m.bonus ? 'bonus' : m.kind !== 'battle' ? 'heroes' : 'quick'];
+}
+
+/** The goals a won map still lacks, when the record can tell (see `ListBattle.missing`). */
+function missingGoals(
+  m: { kind: string; bonus?: BonusDef },
+  best: 0 | Stars,
+  met: readonly GoalId[] | undefined,
+): GoalId[] | undefined {
+  if (best === 0 || best === 3) return undefined;
+  const all = goalIdsOf(m);
+  if (met) {
+    const left = all.filter((g) => !met.includes(g));
+    return left.length ? left : undefined;
+  }
+  // A 1-star win met neither goal; a 2-star one saved before goals were kept could be either.
+  return best === 1 ? all : undefined;
 }
 
 /** The stars earned, and the most the list could give (3 per battle in it). */

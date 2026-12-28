@@ -716,6 +716,7 @@
       "aria": "{n} of 3 stars",
       "townFull": "{town} full",
       "toEarn": "\u2605 to earn",
+      "toEarnGoal": "\u2605 {goal}",
       "plain": "{stars}.",
       "oldThree": "Three stars! Not a house touched.",
       "tip": "Tip: before End turn, sink or push any Drowned aiming at a house.",
@@ -1279,7 +1280,8 @@
     "mode": {
       "daily": {
         "name": "Daily Squall",
-        "line": "One storm for everyone today. Win, keep every house dry and go for three stars."
+        "line": "One storm for everyone today. Win, keep every house dry and go for three stars.",
+        "foot": "All 3 heroes fight from the start: Wren, Osric and Hesper. Today's weather brings {rain}, {frost} and {wind}."
       }
     },
     "weather": {

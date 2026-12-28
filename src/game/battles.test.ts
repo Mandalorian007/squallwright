@@ -144,3 +144,25 @@ describe('the Battles list (levels21)', () => {
     expect(listTotal(list)).toEqual({ got: 5, of: n * 3 });
   });
 });
+
+describe('fix26b: the record keeps which goals a win met', () => {
+  it('readBattles keeps well-formed goal lists and drops junk', () => {
+    const r = readBattles({ version: 1, best: { weir: 2 }, met: { weir: ['houses', 7], x: 'no' } });
+    expect(r.met).toEqual({ weir: ['houses'] });
+  });
+  it('noteWin stores the goals met', () => {
+    const save = createBattlesSave({
+      storage: new MemoryStorage(),
+      debounceMs: 0,
+      autoFlush: false,
+    });
+    noteWin(save, 'weir', 2, ['bonus']);
+    expect(loadBattles(save).met?.weir).toEqual(['bonus']);
+  });
+  it('the Battles list runs in content order, not run order (documented in battleList)', () => {
+    const list = battleList(loadContent(), withWin(emptyBattles(), 'weir', 1));
+    const reed = list.find((r) => r.id === 'reedwater')!;
+    const pool = loadContent().regions.reedwater!.mapPool;
+    expect(reed.battles.map((b) => b.id).slice(0, pool.length)).toEqual(pool);
+  });
+});

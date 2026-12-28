@@ -371,6 +371,14 @@ export interface BonusTag {
 }
 
 /**
+ * fix26b (panel23d #5: the landscape card wrapped a lone "★"): the tag's space before its star
+ * made unbreakable, so "Earns ★" and "★ +1" wrap as one word in a narrow card.
+ */
+export function keepStar(text: string): string {
+  return text.replace(/ (?=\u2605)|(?<=\u2605) /g, '\u00a0');
+}
+
+/**
  * What an action does to the bonus goal, as the tag the preview shows: read by `bonusShift` from
  * the battle before it and the preview's own state after it. null: no goal, no change, or a goal
  * already met or missed.
