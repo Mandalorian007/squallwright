@@ -76,6 +76,8 @@ const FLOOR_SAFE = 10;
 /** A floor label's word sizes, tried in turn (a share of the tile); the small one is the least. */
 const FLOOR_SIZES = [1, 0.62] as const;
 const FLOOR_SMALL = FLOOR_SIZES[1];
+/** fix26d: the least a floor label shrinks to keep its words off a screen side (then it slides). */
+const FLOOR_KEEP = 0.85;
 /** The share of a tile's width each side of the floor words (they fill about the middle). */
 const FLOOR_WORDS = 0.03;
 
@@ -305,9 +307,20 @@ export class BoardBadges {
     if (lw > 0 && x1 > 0 && x0 < lw) {
       const half = (x1 - x0) * (0.5 - FLOOR_WORDS);
       const cx = (x0 + x1) / 2;
-      const fit = half > 0 ? (Math.min(cx, lw - cx) - FLOOR_SAFE) / half : 1;
-      if (fit >= FLOOR_SMALL) kMax = Math.min(1, fit);
-      else {
+      const room = Math.min(cx, lw - cx) - FLOOR_SAFE;
+      const fit = half > 0 ? room / half : 1;
+      if (fit >= FLOOR_SMALL) {
+        // fix26d (panel23d: Daily #13's right mark at 390 px): shrunk to fit, the words fell to
+        // 3 px letters, read as cut off. They shrink no further than FLOOR_KEEP and slide the
+        // few px left in, still on their ripple.
+        kMax = Math.min(1, Math.max(fit, FLOOR_KEEP));
+        const over = half * kMax - room;
+        if (over > 0) {
+          const dx = cx < lw - cx ? over : -over;
+          x0 += dx;
+          x1 += dx;
+        }
+      } else {
         const inset = (x1 - x0) * FLOOR_WORDS;
         const l = x0 + inset;
         const r = x1 - inset;

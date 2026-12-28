@@ -1236,6 +1236,20 @@ export class Overlays {
         // beetle beside four empty tiles drew a cluster of five diamonds).
       }
     }
+    // fix26d (preview honesty: a Rime-shielded hero's plate still showed the blow it won't
+    // take): a hero's pips at risk are the rules' forecast of the turn as shown (`heroRisk`),
+    // never the telegraph sum, so the plate says what End turn does to her.
+    const risk = this.diff.heroRisk();
+    if (risk) {
+      for (const u of m.units) {
+        if (u.side !== 'wright' || u.gone) continue;
+        const n = risk.get(u.id) ?? 0;
+        if (n > 0) {
+          this.threatUnits.add(u.id);
+          this.threatDmg.set(u.id, n);
+        } else this.threatDmg.delete(u.id);
+      }
+    }
     // Polish5 (critic4 #16): a wright done for the turn wears a small check (her model stays,
     // dimmed), placed before the chips so they keep off it. Frame9 (critic8 P2): at her own
     // feet, on the near side of her tile (the camera sits off +x +z), riding her live position:

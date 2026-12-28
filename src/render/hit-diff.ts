@@ -52,6 +52,29 @@ export function frozenHeroes(state: GameState | null): { id: string; x: number; 
   }
 }
 
+/**
+ * fix26d (preview honesty): what each hero loses in the end-turn forecast `events` of `state`,
+ * read from the rules' own result: the damage that lands (a Rime-shielded or Choir-frozen hero
+ * takes 0, a Bolt's shock or a slam counts), and all of its health when it is eaten or downed.
+ * The board's hero plates show this, never the raw telegraph sum, so a plate's "pips at risk"
+ * are what End turn then does.
+ */
+export function heroRisk(state: GameState, events: readonly GameEvent[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const units = state.battle?.units ?? [];
+  const hp = (id: string) => units.find((u) => u.id === id && u.side === 'wright')?.hp;
+  for (const e of events) {
+    if (e.type === 'step' && e.step === 'roundEnd') break;
+    if (!('unit' in e)) continue;
+    const h = hp(e.unit);
+    if (h === undefined) continue;
+    if (e.type === 'damage' && e.amount > 0) out.set(e.unit, (out.get(e.unit) ?? 0) + e.amount);
+    else if (e.type === 'eaten' || e.type === 'wrightDown')
+      out.set(e.unit, Math.max(out.get(e.unit) ?? 0, h));
+  }
+  return out;
+}
+
 /** Attacks per tile (row-major, `w` wide) in a forecast of `state`; null if it can't run. */
 function countAttacks(
   state: GameState,
@@ -147,6 +170,10 @@ export class HitDiff {
   private stops: Map<string, StopCause> | null = null;
   private dooms: HeroDown[] | null = null;
   private chills: { id: string; x: number; y: number }[] | null = null;
+  /** fix26d: the base forecast's hero losses (`heroRisk`), once per state; null: can't run. */
+  private riskNow: Map<string, number> | null | undefined;
+  /** fix26d: the hero losses after the previewed action, while its diff is live. */
+  private riskAfter: Map<string, number> | null = null;
   /**
    * hint9: the heroes the end-turn forecast after the previewed action takes, where they stand
    * after it (a hinted move onto a wind stripe by a chasm). [] with no live diff.
@@ -163,8 +190,34 @@ export class HitDiff {
     this.stops = null;
     this.dooms = null;
     this.chills = null;
+    this.riskNow = undefined;
+    this.riskAfter = null;
     this.doomedAfter = [];
     this.skips = [];
+  }
+
+  /**
+   * fix26d (preview honesty): what each hero would lose if the turn ended as shown: after the
+   * previewed action while one is live (an end-turn preview's own events already carry every
+   * loss, so none on top), else on the board now. Read from `forecastTurn`, the same pure
+   * resolution End turn runs. null when the rules can't read the state (dev fakes): the board
+   * then falls back to the telegraphs.
+   */
+  heroRisk(): ReadonlyMap<string, number> | null {
+    if (this.active) return this.riskAfter;
+    if (this.riskNow === undefined) {
+      const s = this.base;
+      this.riskNow = null;
+      if (s?.battle?.phase === 'player') {
+        try {
+          rules ??= createRules(loadContent());
+          this.riskNow = heroRisk(s, rules.forecastTurn(s).events);
+        } catch {
+          this.riskNow = null;
+        }
+      }
+    }
+    return this.riskNow;
   }
 
   /** truth15: heroes ending the turn now would see frozen by the weather. Once per state. */
@@ -197,6 +250,7 @@ export class HitDiff {
    */
   setPreview(p: Preview | null): void {
     this.active = false;
+    this.riskAfter = null;
     this.doomedAfter = [];
     this.skips = [];
     const b = this.base?.battle;
@@ -219,7 +273,12 @@ export class HitDiff {
     this.active = true;
     // Only an action's preview: the end-turn forecast (its events step through the phases) ends
     // in next turn's state, whose forecast names the turn after (a second FALLS!, on Osric).
-    if (p.events.some((e) => e.type === 'step')) return;
+    // fix26d: its own events show every hero loss, so the plates add no risk on top.
+    if (p.events.some((e) => e.type === 'step')) {
+      this.riskAfter = new Map();
+      return;
+    }
+    this.riskAfter = heroRisk(p.state, ev);
     const units = p.state.battle?.units ?? [];
     this.doomedAfter = heroDowns(units, ev);
     this.skips = actionSkips(this.base!, p.state, ev);

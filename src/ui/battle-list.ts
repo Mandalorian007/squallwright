@@ -112,6 +112,7 @@ button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline
 .sw-replay-best__stars { color: var(--sc-gold); letter-spacing: 0.06em; }
 .sw-replay-bonus { margin: 0; text-align: center; font-weight: 700; color: var(--sc-soft); }
 .sw-replay-bonus[data-met] { color: var(--sc-gold); }
+.sw-replay-unlock { margin: 0; text-align: center; font-weight: 700; font-size: 16px; color: var(--sc-soft); }
 .sw-replay-best__new { color: var(--sc-ink); background: var(--sc-gold-bg); padding: 2px 8px; border-radius: 8px; }
 `;
 
@@ -302,6 +303,7 @@ export function decorateReplayResult(
   note: { best: number; improved: boolean } | null,
   words: LevelsText = LEVELS_FALLBACK,
   battle: BattleState | null = null,
+  unlock: { got: number; need: number; name: string } | null = null,
 ): boolean {
   const panel = doc.querySelector<HTMLElement>('.sw-result');
   if (!panel) return false;
@@ -350,6 +352,18 @@ export function decorateReplayResult(
     if (met) line.dataset.met = '';
     const at =
       panel.querySelector('[data-testid="replay-best"]') ?? panel.querySelector('.sw-panel__title');
+    if (at) at.after(line);
+    else panel.prepend(line);
+  }
+  // fix26d (panel23d: "the replay result has no unlock progress"): a won replay says how far the
+  // stars are from the next unlock, as the first clear's reward does ("★ 14/15 to unlock Dusk").
+  if (unlock && battle?.phase === 'won') {
+    const line = mk(doc, 'p', 'sw-replay-unlock', t('flow.reward.unlockNext', unlock));
+    line.dataset.testid = 'replay-unlock-next';
+    const at =
+      panel.querySelector('[data-testid="replay-bonus"]') ??
+      panel.querySelector('[data-testid="replay-best"]') ??
+      panel.querySelector('.sw-panel__title');
     if (at) at.after(line);
     else panel.prepend(line);
   }
