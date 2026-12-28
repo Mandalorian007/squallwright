@@ -291,6 +291,12 @@ describe('daily31: heroes one behind the other step apart, and neither ghosts', 
         for (let i = 0; i < 10; i++) o.update(0.05, pitch, stepped, null);
         expect([...o.unitFade.slice(0, 3)]).toEqual([0, 0, 0]);
       }
+      // Boxed in, they part only a little (a third of the way): still no ghost.
+      m.units[0]!.nudge = -0.06;
+      m.units[1]!.nudge = 0.07;
+      o.keepSelf = 'osric';
+      for (let i = 0; i < 10; i++) o.update(0.05, pitch, stepped, null);
+      expect([...o.unitFade.slice(0, 3)]).toEqual([0, 0, 0]);
     }
   });
 });

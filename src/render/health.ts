@@ -882,6 +882,8 @@ export class HealthPips {
     p.threat = threat;
     p.risk = risk;
     p.id = u.id;
+    // daily31: whose plate this is (the e2e reads it against the bodies round it).
+    p.el.dataset.u = u.id;
     p.hp = u.hp;
     p.max = max;
     p.lose = lose;

@@ -47,6 +47,8 @@ const COVER_UNIT = 0.1;
  * unreadable one. Only a real stack (about a third hidden) fades the front hero now.
  */
 const COVER_IDLE = 0.3;
+/** daily31: the least across gap that says two neighbouring heroes have stepped apart. */
+const STEPPED = 0.08;
 /** Screen-u distance under which two wrights stand in one column (a column is √½ across). */
 const SAME_COLUMN = Math.SQRT1_2 / 2;
 /** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
@@ -331,6 +333,18 @@ export class Occlusion {
       // that left her all but invisible. A column is 0.71 across; half of it splits the two.
       if (models === WRIGHTS && Math.abs(o[0]! + o[1]! - t[0]! - t[1]!) / 2 >= SAME_COLUMN)
         continue;
+      // daily31 (panel23g-b: "Hesper drew as a flat disc" with Osric picked): two heroes a tile
+      // apart, one straight in front of the other, step apart instead (nudge.ts). Once they
+      // have, the front one stays solid: a ghost there read as a hero gone missing.
+      if (models === WRIGHTS && self >= 0) {
+        const s = units[self]!;
+        if (
+          Math.round(u.x) - Math.round(s.x) === 1 &&
+          Math.round(u.y) - Math.round(s.y) === 1 &&
+          Math.abs(o[0]! + o[1]! - t[0]! - t[1]!) / 2 >= STEPPED
+        )
+          continue;
+      }
       const need = models === WRIGHTS ? COVER_IDLE : self >= 0 ? COVER_UNIT : COVER;
       if (Occlusion.cover(o, t) >= need) this.unitFade[j] = 1;
     }
