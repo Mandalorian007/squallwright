@@ -40,6 +40,7 @@ import {
 } from './intents';
 import { type BoardSpace, HOUSE_H, LAND_Y, ROOF_H, standOf, topOf } from './layout';
 import type { BoardModel, UnitView } from './model';
+import { nudgeX, nudgeZ } from './nudge';
 import type { BoardBadge } from './overlays-dom';
 
 /** calm16: how many spawn marks carry the "Drowned rise here next turn" words at once. */
@@ -1280,8 +1281,10 @@ export class Overlays {
           x: u.x,
           y: u.y,
           lift: 0.05,
-          ox: DONE_NEAR,
-          oz: DONE_NEAR,
+          // daily31 (panel23g-a: "Wren's ✓ pill touches Osric's head" on a diagonal): the
+          // check steps aside with her, so it stays under her own feet.
+          ox: DONE_NEAR + nudgeX(u.nudge),
+          oz: DONE_NEAR + nudgeZ(u.nudge),
         });
       }
     }

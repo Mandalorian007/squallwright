@@ -37,9 +37,11 @@ describe('fix29b: neighbours step apart', () => {
     }
   });
 
-  it('a lone unit, a diagonal pair and a fallen neighbour do not move; a row of three spreads', () => {
+  it('a lone unit, a pair two tiles apart and a fallen neighbour do not move; a row of three spreads', () => {
     expect(nudgeGoal([unit('w', 2, 2)], 0)).toBe(0);
-    expect(nudgeGoal([unit('w', 2, 2), unit('o', 3, 3)], 0)).toBe(0);
+    expect(nudgeGoal([unit('w', 2, 2), unit('o', 4, 4)], 0)).toBe(0);
+    // A column apart in one screen row: room enough, nobody moves.
+    expect(nudgeGoal([unit('w', 2, 2), unit('o', 3, 1)], 0)).toBe(0);
     const gone = unit('o', 3, 2);
     gone.gone = true;
     expect(nudgeGoal([unit('w', 2, 2), gone], 0)).toBe(0);
@@ -158,5 +160,59 @@ describe('hero30: a unit in company draws a little smaller, alone at full size',
     const solid = (x: number, y: number) => x === 1 && y === 7;
     for (let i = 0; i < 90; i++) stepNudges(us, 1 / 30, solid);
     expect(crowdScale(lone)).toBeCloseTo(1 - CROWD_SHRINK, 3);
+  });
+});
+
+// daily31 (panel23g-b #2: "sprites still stack on the dailies"): the solver knew orthogonal
+// neighbours only. One straight in front of another (a diagonal on the board, one column on
+// screen) did not step at all, and two in one screen row were pushed into each other.
+describe('daily31: diagonal neighbours', () => {
+  const settle = (us: UnitView[], solid?: (x: number, y: number) => boolean) => {
+    for (let i = 0; i < 80; i++) stepNudges(us, 1 / 20, solid);
+  };
+
+  it('one straight in front of the other: the front steps right, the one behind left', () => {
+    const back = unit('wren', 3, 3);
+    const front = unit('hesper', 4, 4);
+    settle([back, front]);
+    expect(front.nudge).toBeCloseTo(NUDGE, 6);
+    expect(back.nudge).toBeCloseTo(-NUDGE, 6);
+    expect(across(front) - across(back)).toBeCloseTo(2 * NUDGE, 6);
+    // In company, so both draw a little smaller.
+    expect(crowdScale(front)).toBeCloseTo(1 - CROWD_SHRINK, 6);
+  });
+
+  it('they step the way they already lean: a neighbour on the front one’s right sends it left', () => {
+    const back = unit('wren', 3, 3);
+    const front = unit('hesper', 4, 4);
+    // On the front hero's right on screen (x + 1): she leans left for it.
+    const side = unit('d1', 5, 4, 'drowned');
+    settle([back, front, side]);
+    expect(front.nudge).toBeLessThan(0);
+    expect(back.nudge).toBeGreaterThan(front.nudge);
+    expect(across(back) - across(front)).toBeGreaterThan(NUDGE);
+  });
+
+  it('two in one screen row are never pushed more than half a step closer', () => {
+    // Hesper with a house on her left, a beetle a column to her right with a hero on its right:
+    // both were pushed inward a full step (the beetle sat on her base).
+    const hesper = unit('hesper', 3, 4);
+    const beetle = unit('d1', 4, 3, 'drowned');
+    const wren = unit('wren', 5, 3);
+    const us = [hesper, beetle, wren];
+    const house = (x: number, y: number) => x === 2 && y === 4;
+    settle(us, house);
+    const closed = hesper.nudge - beetle.nudge;
+    expect(closed).toBeLessThanOrEqual(NUDGE / 2 + 1e-6);
+    expect(across(beetle) - across(hesper)).toBeGreaterThanOrEqual(Math.SQRT2 - NUDGE / 2 - 1e-6);
+    // Before: a full step each.
+    expect(closed).toBeLessThan(2 * NUDGE - 0.1);
+  });
+
+  it('no unit leaves its tile, whatever stands around it', () => {
+    const us: UnitView[] = [];
+    for (let y = 2; y <= 4; y++) for (let x = 2; x <= 4; x++) us.push(unit(`u${x}${y}`, x, y));
+    settle(us);
+    for (const u of us) expect(Math.abs(u.nudge)).toBeLessThanOrEqual(NUDGE + 1e-9);
   });
 });

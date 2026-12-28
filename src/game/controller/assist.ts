@@ -12,9 +12,9 @@
  *    cap). `undoStep` and `restartTurn` look for those action types first and fall back to
  *    today's `undoMove` and `rewind`, so the buttons swap over by themselves when core lands.
  */
-import { type BonusShift, bonusRank, bonusShift } from '../../rules/bonus';
+import { type BonusShift, bonusLive, bonusRank, bonusShift } from '../../rules/bonus';
 import { createRng } from '../../rules/rng';
-import type { Action, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
+import type { Action, BattleState, GameState, Preview, RulesApi, UnitId } from '../../rules/types';
 import * as bot from './bot';
 import { isBossUnit } from './bot';
 
@@ -191,6 +191,18 @@ export interface HintPlan {
    * Undo / Restart turn instead of End turn.
    */
   doomed?: HintDoom[];
+  /**
+   * daily31: the plan reaches for the bonus goal beyond its own step. `setup`: it sets the goal up
+   * for another hero this turn (or the coming weather); `keeps`: it is the line after which the
+   * goal can still be met next turn; `hold` (on `safe`): end the turn with the Drowned left
+   * standing, because the goal can be met next turn and winning now would lose it.
+   */
+  route?: BonusRoute;
+  /**
+   * daily31: the bonus goal is still open, and the Hint sees no way to it that costs the town and
+   * the heroes nothing. It plays the safe line and says so, once, early.
+   */
+  bonusOut?: boolean;
 }
 
 /** Houses the coming Drowned turn hits if the turn ended in `state` (0 once the battle is over). */
@@ -231,6 +243,8 @@ export const WIN_WORTH = 50;
 
 /** The search's time box: every move and follow-up on a phone, most turns. */
 export const RESCUE_BUDGET_MS = 60;
+/** daily31: the main search's share of the Hint's time box (the bonus plan gets the rest). */
+export const SEARCH_BUDGET_MS = 25;
 
 const clock = (): number =>
   typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
@@ -296,6 +310,8 @@ interface Coming {
   caught: number;
   /** skip12: each wright's first attacker in it (the Drowned def), when an attack hurts it. */
   by: Map<string, string>;
+  /** daily31: the battle as the coming turn leaves it (its bonus goal, for a weather kill). */
+  end: BattleState | null;
 }
 
 const NOTHING: Coming = {
@@ -306,6 +322,7 @@ const NOTHING: Coming = {
   eaten: 0,
   caught: 0,
   by: new Map(),
+  end: null,
 };
 
 function comingOf(
@@ -359,6 +376,7 @@ function comingOf(
     eaten,
     caught,
     by,
+    end: f.state.battle,
   };
 }
 
@@ -395,7 +413,7 @@ function baseOf(rules: RulesApi, state: GameState): Base {
   };
 }
 
-interface Line {
+export interface Line {
   action: Action;
   follow: Action | null;
   /** The previews of the step and its follow-up, in order. */
@@ -423,6 +441,11 @@ interface Line {
    * among lines of equal net cost, so the Hint never trades a house or a hero for it.
    */
   bonus: number;
+  /**
+   * daily31: the bonus is met or advanced by the coming turn after the line, not by its own steps
+   * (the weather finishes a Drowned the line left in its way). Counted in `bonus`.
+   */
+  bonusNext: boolean;
 }
 
 /** The boss rule a line plays (refine4 #4), and how many it touches. */
@@ -530,6 +553,11 @@ function judge(
   }
   kills = Math.max(0, kills);
   const { rule, count } = ruleOf(state, base, steps, coming);
+  // daily31: what the steps do to the bonus goal, and what the coming turn then does (a weather
+  // kill lands there). A goal the steps lose stays lost; a battle the turn limit ends is no loss
+  // of this line's (every line shares it).
+  const own = bonusRank(bonusShift(state.battle, last.state.battle));
+  const next = own < 0 || won ? own : Math.max(0, bonusRank(bonusShift(state.battle, coming.end)));
   return {
     action,
     follow,
@@ -545,7 +573,8 @@ function judge(
     ruleCount: count,
     coming,
     load,
-    bonus: bonusRank(bonusShift(state.battle, last.state.battle)),
+    bonus: Math.max(own, next),
+    bonusNext: own >= 0 && next > own,
   };
 }
 
@@ -567,7 +596,7 @@ const net = (l: Line) =>
  * the wright stands over a walk), then less load, then more kills, then more damage to the
  * Drowned, then fewer houses, then less hurt.
  */
-function better(a: Line, b: Line | null): boolean {
+export function better(a: Line, b: Line | null): boolean {
   if (!b) return true;
   const na = net(a);
   const nb = net(b);
@@ -592,6 +621,11 @@ function better(a: Line, b: Line | null): boolean {
     if (top === BONUS_EARNS) return a.bonus > b.bonus;
     if (top === BONUS_PLUS && !a.won && !b.won) return a.bonus > b.bonus;
   }
+  // daily31 (panel23g-b #7: on B3 T2 the Hint threw a beetle into a house, Town −1, when a Gust
+  // from where Osric stood killed it for Hesper −1): at the same load, the line the town pays
+  // less for wins, whatever else the other's hits are worth. A house is a star; a heart is not
+  // (a hero going down weighs WRIGHT_DOWN, so that line's load is not the same).
+  if (a.after !== b.after && Math.abs(a.load - b.load) < 1e-9) return a.after < b.after;
   if (Math.abs(na - nb) > 1e-9) return na < nb;
   if (a.bonus !== b.bonus) return a.bonus > b.bonus;
   if (a.steps.length !== b.steps.length) return a.steps.length < b.steps.length;
@@ -619,6 +653,7 @@ function search(
   state: GameState,
   base: Base,
   budget = RESCUE_BUDGET_MS,
+  keep: Line[] | null = null,
 ): Line | null {
   const b = state.battle;
   if (!b || b.phase !== 'player') return null;
@@ -628,6 +663,7 @@ function search(
   for (const a of legal) {
     if (a.type !== 'ability' || !base.free.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
     const l = judge(rules, base, state, a, null, [rules.previewAction(state, a)]);
+    keep?.push(l);
     if (better(l, best)) best = l;
   }
   for (const u of b.units) {
@@ -642,11 +678,284 @@ function search(
         if (a.type !== 'ability' || a.unit !== u.id) continue;
         if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
         const l = judge(rules, base, state, m, a, [pm, rules.previewAction(pm.state, a)]);
+        keep?.push(l);
         if (better(l, best)) best = l;
       }
     }
   }
   return best;
+}
+
+// ---- daily31: the Hint plans toward the bonus goal --------------------------------------------
+//
+// panel23g-b #1: a player who followed the Hint got ★★☆ on every daily. `search` weighs one hero's
+// line at a time, so it only ever took a bonus kill that happened to be lying there. The goals want
+// a set-up: a Drowned gusted into the water for Wren's bolt, two worn down for one strike, the last
+// one left standing for the weather. `routeBonus` looks for that, in three widening steps, each
+// held to the same rule as before: the plan may not cost the town or the heroes more than the best
+// plain line does (`ref`), so a house or a hero is never traded for the star.
+//
+//  1. a line already judged that meets or advances the goal at no extra cost;
+//  2. this turn, two heroes: one line that sets up, another hero's line that then meets the goal;
+//  3. next turn: among the lines that cost no more, one after which the goal can be met next turn
+//     (the turn is really ended on a copy and looked at); ending the turn now counts as a line, so
+//     the Hint can hold the last Drowned back for the star rather than win without it.
+//
+// All of it is time-boxed (`PLAN_BUDGET_MS` from the call's start): a slow phone looks less far
+// and falls back to the plain line, which is the old Hint.
+
+/** The whole Hint call's time box, ms: `search` and then the bonus plan stop looking at it. */
+export const PLAN_BUDGET_MS = 40;
+/** Set-up lines tried for a two-hero plan, and lines tried for next turn. */
+const PAIR_TRIES = 8;
+const NEXT_TRIES = 4;
+
+/** How a plan reaches for the bonus goal (HintPlan.route). */
+export type BonusRoute = 'setup' | 'keeps' | 'hold';
+
+/** The goals a kill counts toward (quick and noHurt are won or lost with the battle itself). */
+const counting = (b: BattleState | null | undefined): boolean =>
+  !!b?.bonus && b.bonus.kind !== 'quick' && b.bonus.kind !== 'noHurt' && bonusLive(b);
+
+/** The Drowned as a line leaves them: who, where, how hurt, frozen or not; and the goal's count. */
+function shoreKey(b: BattleState | null | undefined): string {
+  if (!b) return '';
+  let k = `${b.bonus?.count ?? 0}`;
+  for (const u of b.units)
+    if (u.side === 'drowned') k += `|${u.id},${u.x},${u.y},${u.hp},${u.frozen ? 1 : 0}`;
+  return k;
+}
+
+const heroCount = (b: BattleState): number =>
+  b.units.reduce((n, u) => n + (u.side === 'wright' ? 1 : 0), 0);
+
+interface Found {
+  action: Action;
+  follow: Action | null;
+  steps: Preview[];
+  /** `bonusRank`: 2 meets the goal, 1 adds a kill to it. */
+  rank: number;
+}
+
+/**
+ * The first line of `heroes` in `state` that meets the bonus goal (else the first that adds a kill
+ * to it) and that `accept` lets through. `weather`: the goal is a weather kill, which lands in the
+ * coming turn, so each line's forecast is read too.
+ */
+function bonusScan(
+  rules: RulesApi,
+  state: GameState,
+  heroes: ReadonlySet<string>,
+  weather: boolean,
+  deadline: number,
+  accept: (f: Found) => boolean,
+): Found | null {
+  const b = state.battle;
+  if (!b || b.phase !== 'player') return null;
+  let best: Found | null = null;
+  const rankOf = (p: Preview): number => {
+    const own = bonusRank(bonusShift(b, p.state.battle));
+    if (!weather || own !== 0 || p.state.battle?.phase !== 'player') return own;
+    return Math.max(0, bonusRank(bonusShift(b, rules.forecastTurn(p.state).state.battle)));
+  };
+  const take = (action: Action, follow: Action | null, steps: Preview[]): boolean => {
+    const rank = rankOf(steps[steps.length - 1] as Preview);
+    if (rank < 1 || (best && best.rank >= rank)) return false;
+    const f: Found = { action, follow, steps, rank };
+    if (!accept(f)) return false;
+    best = f;
+    return rank >= BONUS_EARNS;
+  };
+  const legal = rules.legalActions(state);
+  for (const a of legal) {
+    if (a.type !== 'ability' || !heroes.has(a.unit) || bot.freezesReadyAlly(b, a)) continue;
+    if (take(a, null, [rules.previewAction(state, a)])) return best;
+  }
+  for (const m of legal) {
+    if (m.type !== 'move' || !heroes.has(m.unit)) continue;
+    if (clock() > deadline) return best;
+    const pm = rules.previewAction(state, m);
+    for (const a of rules.legalActions(pm.state)) {
+      if (a.type !== 'ability' || a.unit !== m.unit) continue;
+      if (pm.state.battle && bot.freezesReadyAlly(pm.state.battle, a)) continue;
+      if (take(m, a, [pm, rules.previewAction(pm.state, a)])) return best;
+    }
+  }
+  return best;
+}
+
+/**
+ * Can the bonus goal be met next turn if this one ends in `state`? 2: it can (or the coming turn
+ * meets it by itself); 1: a kill can be added to it; 0: no, or the battle ends first. The turn is
+ * ended on a copy, so the Drowned stand where they really will. A turn end that loses a hero, or
+ * a goal line that would get one downed, does not count; what waiting costs the town is weighed
+ * apart (`threat`).
+ */
+function nextTurn(rules: RulesApi, state: GameState, deadline: number): number {
+  const b = state.battle;
+  if (!b || b.phase !== 'player') return 0;
+  const end = rules.legalActions(state).find((a) => a.type === 'endTurn');
+  if (!end) return 0;
+  const after = rules.applyAction(state, end).state;
+  const nb = after.battle;
+  if (!nb || heroCount(nb) < heroCount(b)) return 0;
+  const came = bonusRank(bonusShift(b, nb));
+  if (came >= BONUS_EARNS) return came;
+  if (came < 0 || nb.phase !== 'player' || !bonusLive(nb)) return 0;
+  const heroes = new Set<string>();
+  for (const u of nb.units) if (u.side === 'wright' && !u.frozen) heroes.add(u.id);
+  const found = bonusScan(rules, after, heroes, nb.bonus?.kind === 'weatherKill', deadline, (f) => {
+    const f2 = rules.forecastTurn((f.steps[f.steps.length - 1] as Preview).state);
+    return !f2.events.some((e) => e.type === 'wrightDown');
+  });
+  return Math.max(came, found?.rank ?? 0);
+}
+
+/**
+ * What ending the turn in `state` leaves the town facing: the houses hit and heroes lost as the
+ * turn really ends (on a copy), then the houses the turn after would hit, and the heroes it would
+ * down, if nobody did a thing about it. A line that reaches for the star may not leave more of
+ * this than the plain line does.
+ */
+function threat(rules: RulesApi, state: GameState): number {
+  const b = state.battle;
+  if (!b || b.phase !== 'player') return 0;
+  const end = rules.legalActions(state).find((a) => a.type === 'endTurn');
+  if (!end) return 0;
+  const nb = rules.applyAction(state, end).state.battle;
+  if (!nb) return 0;
+  let t = (nb.stats.housesHit - b.stats.housesHit + heroCount(b) - heroCount(nb)) * 100;
+  if (nb.phase !== 'player') return t + (nb.phase === 'lost' ? 1e6 : 0);
+  const f = rules.forecastTurn({ ...state, battle: nb });
+  t += f.summary.housesHit * 10;
+  for (const e of f.events) if (e.type === 'wrightDown') t += 10;
+  return t;
+}
+
+const endOf = (l: Line): GameState => (l.steps[l.steps.length - 1] as Preview).state;
+
+interface Routed {
+  /** The line to show; null for `hold` (End turn). */
+  line: Line | null;
+  route: BonusRoute;
+}
+
+/**
+ * The line that reaches for the bonus goal, when `pick` (the plain best line, or null when nothing
+ * helps) does not already. null: no safe way seen; the plain line stands. `seen.out` is set when
+ * the search ran to its end and found nothing (not when the time box cut it short).
+ */
+function routeBonus(
+  rules: RulesApi,
+  state: GameState,
+  base: Base,
+  pick: Line | null,
+  kept: readonly Line[],
+  deadline: number,
+  seen: { out: boolean },
+): Routed | null {
+  const b = state.battle;
+  if (!b || !counting(b) || b.calm) return null;
+  if (pick && pick.bonus >= BONUS_EARNS) return null;
+  // A battle with no last turn (a boss) is never slowed down for the star.
+  const waits = b.turnLimit > 0 && b.turn < b.turnLimit;
+  // Ending the turn now costs the houses the coming turn hits; a line may cost no more than the
+  // plain line does, or than that when nothing helps.
+  const idle = base.coming.houses;
+  const ref = (pick ? pick.load : idle) + 1e-9;
+  const now = shoreKey(b);
+  const weather = b.bonus?.kind === 'weatherKill';
+  const heroOf = (l: Line): string => (l.action as { unit: string }).unit;
+
+  // What the plain line leaves the town facing: no plan toward the star may leave it more.
+  let bar = -1;
+  const safe = (end: GameState): boolean => {
+    if (bar < 0) bar = threat(rules, pick ? endOf(pick) : state);
+    return threat(rules, end) <= bar;
+  };
+
+  // 1. A judged line that meets the goal at no extra cost (`better` is not transitive, so the
+  // search's winner can pass one by).
+  let direct: Line | null = null;
+  for (const l of kept)
+    if (l.bonus >= BONUS_EARNS && l.load <= ref && (!direct || better(l, direct))) direct = l;
+  if (direct && (direct === pick || safe(endOf(direct)))) return { line: direct, route: 'setup' };
+  if (pick && pick.bonus >= BONUS_PLUS) return null;
+
+  // The lines that cost no more and change the shore, best first, one per outcome.
+  const byShore = new Map<string, Line>();
+  for (const l of kept) {
+    if (l.load > ref || l.bonus < 0 || l.won) continue;
+    const end = endOf(l).battle;
+    if (end?.phase !== 'player') continue;
+    const k = shoreKey(end);
+    if (k === now) continue;
+    const key = `${heroOf(l)}|${k}`;
+    const had = byShore.get(key);
+    if (!had || better(l, had)) byShore.set(key, l);
+  }
+  const cands = [...byShore.values()].sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0));
+
+  // 2. Two heroes this turn: X sets up, Y meets the goal.
+  let pair: Line | null = null;
+  let tries = 0;
+  for (const x of cands) {
+    if (tries++ >= PAIR_TRIES || clock() > deadline) break;
+    const others = new Set<string>();
+    for (const id of base.free) if (id !== heroOf(x)) others.add(id);
+    if (others.size === 0) break;
+    bonusScan(rules, endOf(x), others, weather, deadline, (f) => {
+      const both = judge(rules, base, state, x.action, x.follow, [...x.steps, ...f.steps]);
+      if (both.load > ref || both.bonus < 1) return false;
+      if (pair && pair.bonus >= both.bonus) return false;
+      pair = both;
+      return true;
+    });
+    if (pair && (pair as Line).bonus >= BONUS_EARNS) break;
+  }
+  if (pair) {
+    const p = pair as Line;
+    // The plan shown is X's own line; Y's follows from the next Hint.
+    const first = kept.find((l) => l.action === p.action && l.follow === p.follow);
+    if (first) return { line: first, route: 'setup' };
+  }
+  if (clock() > deadline || !waits) return null;
+
+  // 3. Next turn: the plain line if the goal is still there after it, else the best line that
+  // costs no more and keeps it, else holding still.
+  if (pick && nextTurn(rules, endOf(pick), deadline) > 0) return null;
+  let keeps: Line | null = null;
+  let top = 0;
+  tries = 0;
+  const tried = new Set<string>();
+  for (const x of cands) {
+    if (x === pick) continue;
+    if (tries >= NEXT_TRIES || clock() > deadline) break;
+    const k = shoreKey(endOf(x).battle);
+    if (tried.has(k)) continue;
+    tried.add(k);
+    tries++;
+    const end = endOf(x);
+    const r = nextTurn(rules, end, deadline);
+    if (r > top && safe(end)) {
+      top = r;
+      keeps = x;
+      if (r >= BONUS_EARNS) break;
+    }
+  }
+  if (keeps) return { line: keeps, route: 'keeps' };
+  if (clock() > deadline) return null;
+  // Holding still: only when it costs no more than the plain line, and no hero falls for it.
+  if (
+    pick &&
+    idle <= ref &&
+    base.coming.hurt.size === 0 &&
+    nextTurn(rules, state, deadline) > 0 &&
+    safe(state)
+  )
+    return { line: null, route: 'hold' };
+  if (clock() <= deadline) seen.out = true;
+  return null;
 }
 
 /** Steps from a wright on (x, y) to the nearest Drowned tile. */
@@ -821,6 +1130,12 @@ function planOf(
   };
 }
 
+/** `hintPlan`'s switches. */
+export interface HintOptions {
+  /** false: the plain Hint, with no plan toward the bonus goal (daily31; tests compare the two). */
+  bonus?: boolean;
+}
+
 /**
  * The Hint's plan for `state` (null outside the player phase). Only the wrights who can still act
  * (not acted, not frozen: the cards' own `canStillAct`) are planned for (refine4 #5). Every line
@@ -843,8 +1158,10 @@ export function hintPlan(
   state: GameState,
   prev: HintPlan | null = null,
   only: string | null = null,
+  opts: HintOptions = {},
 ): HintPlan | null {
   if (state.battle?.phase !== 'player') return null;
+  const t0 = clock();
   if (only) {
     const all = baseOf(rules, state);
     if (all.free.has(only)) {
@@ -869,17 +1186,43 @@ export function hintPlan(
         return planOf(rules, state, base, l, 2);
     }
   }
-  const line = search(rules, state, base);
-  if (line && helps(line, base)) return planOf(rules, state, base, line);
+  const kept: Line[] | null =
+    opts.bonus !== false && counting(state.battle) && !state.battle.calm ? [] : null;
+  // daily31: with no Drowned up and nothing coming (the calm first turn) no line can help or
+  // hit, and the search, which only stops early once something helps, ran its whole course for
+  // nothing (the slowest Hint calls there were, 20 ms and more on a desktop). Skip to closing in.
+  const quiet =
+    base.drowned.size === 0 && risk === 0 && base.coming.hurt.size === 0 && !!state.battle.calm;
+  const line = quiet ? null : search(rules, state, base, SEARCH_BUDGET_MS, kept);
+  const pick = line && helps(line, base) ? line : null;
+  const seen = { out: false };
+  const routed = kept
+    ? routeBonus(rules, state, base, pick, kept, t0 + PLAN_BUDGET_MS, seen)
+    : null;
+  if (routed?.line) return { ...planOf(rules, state, base, routed.line), route: routed.route };
+  if (routed?.route === 'hold')
+    return {
+      kind: 'safe',
+      action: null,
+      follow: null,
+      risk,
+      after: risk,
+      kills: 0,
+      idle: [],
+      doomed: [],
+      route: 'hold',
+    };
+  const out = seen.out ? { bonusOut: true } : null;
+  if (pick) return { ...planOf(rules, state, base, pick), ...out };
   // Nothing helps this turn and nothing is threatened: close in, so the next turn can strike
   // (a hint that only ever says End turn stalls a boss fight; hint-only bot, still-pool).
   // First, though: a hero who can still hit something says so (teach5, critic4 #21).
-  const hit = strike(rules, state, base);
-  if (hit) return planOf(rules, state, base, hit);
+  const hit = quiet ? null : strike(rules, state, base);
+  if (hit) return { ...planOf(rules, state, base, hit), ...out };
   // Even with a hit nobody can stop, a hero who can close in safely says so rather than idle
   // (teach5, critic4 #21: "Nothing can stop that hit" with heroes unused and the boss up).
   const near = approach(rules, state, base);
-  if (near) return { ...planOf(rules, state, base, near), approach: true };
+  if (near) return { ...planOf(rules, state, base, near), approach: true, ...out };
   // Nothing helps: say why rather than go quiet.
   return {
     kind: risk > 0 ? 'helpless' : 'safe',
@@ -890,5 +1233,6 @@ export function hintPlan(
     kills: 0,
     idle: [...base.free],
     doomed: doomedHeroes(rules, state),
+    ...out,
   };
 }

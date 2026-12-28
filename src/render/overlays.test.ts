@@ -497,6 +497,14 @@ describe('Overlays: the done check (frame9, critic8 P2)', () => {
     expect(b.ox).toBeGreaterThan(0);
     expect(b.oz).toBeGreaterThan(0);
     expect(Math.hypot(b.ox!, b.oz!)).toBeLessThan(0.5);
+    // daily31 (panel23g-a: "Wren's ✓ pill touches Osric's head" on a diagonal): when she
+    // steps aside for a neighbour, the check goes with her, the same way and as far.
+    const still = { ox: b.ox!, oz: b.oz! };
+    done.nudge = -0.19;
+    draw();
+    const moved = o.badgesOut.find((k) => k.kind === 'done')!;
+    expect(moved.ox! - still.ox).toBeCloseTo(-0.19 * Math.SQRT1_2, 6);
+    expect(moved.oz! - still.oz).toBeCloseTo(0.19 * Math.SQRT1_2, 6);
   });
 });
 

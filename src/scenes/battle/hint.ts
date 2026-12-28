@@ -27,6 +27,9 @@ export function mountHint(scene: BattleCore): void {
   // flow15: the Hint teaches in two taps: 1 rings the hero, 2 shows where. The hero rung last.
   scene.hintHero = null;
 
+  /** daily31: the Hint has said it sees no safe way to the bonus goal (once a battle). */
+  let outTold = false;
+
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
   /**
@@ -52,8 +55,16 @@ export function mountHint(scene: BattleCore): void {
     const stage: 1 | 2 =
       hero && (scene.hintHero === hero || scene.sel.unit === hero || plan?.part === 2) ? 2 : 1;
     scene.hintHero = hero ?? null;
-    const focus = describeHint(scene.state(), plan, scene.lastDevice !== 'mouse', stage);
+    // daily31: "★ needs a bump kill: Hint plays safe." is said once a battle, not every turn.
+    const told = plan?.bonusOut && outTold;
+    const focus = describeHint(
+      scene.state(),
+      told ? { ...plan, bonusOut: false } : plan,
+      scene.lastDevice !== 'mouse',
+      stage,
+    );
     if (!focus) return scene.audio.cue('invalid');
+    if (plan?.bonusOut && plan.kind === 'step' && stage === 1) outTold = true;
     scene.inspect(null);
     scene.disarm();
     if (focus.select) {

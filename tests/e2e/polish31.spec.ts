@@ -221,9 +221,15 @@ async function hintToPin(page: Page): Promise<void> {
   const pin = page.getByTestId('hint-pin');
   const btn = page.locator('.sw-ctl__hint');
   const ring = copyPattern('hint.try', {}, { anchor: true });
+  // daily31: with no safe way to the bonus the first tap says so ("…Hint plays safe.").
+  const ringOut = copyPattern('hint.tryOut', {}, { anchor: true });
   await btn.tap();
   await expect
-    .poll(async () => (await pin.isVisible()) || ring.test((await help(page).textContent()) ?? ''))
+    .poll(async () => {
+      if (await pin.isVisible()) return true;
+      const line = (await help(page).textContent()) ?? '';
+      return ring.test(line) || ringOut.test(line);
+    })
     .toBe(true);
   if (await pin.isVisible()) return;
   await btn.tap();
