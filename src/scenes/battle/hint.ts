@@ -34,6 +34,8 @@ export function mountHint(scene: BattleCore): void {
    * the preview chip (and a move's ghost) show at once and one tap on the glow does it; pulse
    * the tile and, after a move, the target it sets up. With no step, say why and point at End turn.
    */
+  let outTold = false;
+
   function showHint() {
     // final5: an intro card is about to open; the Hint waits for it (silently: it is coming).
     if (scene.introPending()) return;
@@ -52,8 +54,16 @@ export function mountHint(scene: BattleCore): void {
     const stage: 1 | 2 =
       hero && (scene.hintHero === hero || scene.sel.unit === hero || plan?.part === 2) ? 2 : 1;
     scene.hintHero = hero ?? null;
-    const focus = describeHint(scene.state(), plan, scene.lastDevice !== 'mouse', stage);
+    // daily31: "★ needs a bump kill: Hint plays safe." is said once a battle, not every turn.
+    const told = plan?.bonusOut && outTold;
+    const focus = describeHint(
+      scene.state(),
+      told ? { ...plan, bonusOut: false } : plan,
+      scene.lastDevice !== 'mouse',
+      stage,
+    );
     if (!focus) return scene.audio.cue('invalid');
+    if (plan?.bonusOut && plan.kind === 'step' && stage === 1) outTold = true;
     scene.inspect(null);
     scene.disarm();
     if (focus.select) {

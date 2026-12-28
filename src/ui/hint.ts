@@ -54,6 +54,14 @@ export interface HintPlan {
   idle?: readonly string[];
   /** hint9: on safe/helpless, the heroes ending the turn now would lose (weather or Drowned). */
   doomed?: readonly { unit: string; falls: boolean }[];
+  /**
+   * daily31: the plan reaches for the bonus goal beyond its own step: it sets the goal up for
+   * another hero or the next turn (`setup`, `keeps`), or (on `safe`) ends the turn with the
+   * Drowned left standing so the goal can still be met (`hold`).
+   */
+  route?: 'setup' | 'keeps' | 'hold';
+  /** daily31: the goal is open and the Hint sees no safe way to it: it says so, once. */
+  bonusOut?: boolean;
 }
 
 /**
@@ -127,6 +135,18 @@ const ABILITY: Record<string, string> = {
   gust: t('hint.ability.gust'),
   rime: t('hint.ability.rime'),
   draft: t('hint.ability.draft'),
+};
+
+/** What each bonus goal needs, in three words (the goals a kill counts toward). */
+const NEED: Partial<Record<string, string>> = {
+  multiKill: t('hint.need.multiKill'),
+  weatherKill: t('hint.need.weatherKill'),
+  fallKill: t('hint.need.fallKill'),
+  bumpKill: t('hint.need.bumpKill'),
+  crushKill: t('hint.need.crushKill'),
+  shatterKill: t('hint.need.shatterKill'),
+  chainKill: t('hint.need.chainKill'),
+  feedKill: t('hint.need.feedKill'),
 };
 
 const wrightName = (id: string): string =>
@@ -233,6 +253,8 @@ export function gains(plan: HintPlan, compact = false): string {
   const out: string[] = [];
   // fix26a (bug 6): the bonus first when the step earns it, so the short line keeps it.
   if (g.bonus === 'earns') out.push(t('hint.earns'));
+  // daily31: a step that only makes sense for the star says so ("Sets up the ★.").
+  else if (plan.route === 'setup' || plan.route === 'keeps') out.push(t('hint.bonusSetup'));
   if (g.saved > 0) out.push(t('hint.saves', { n: g.saved }));
   if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
   // fix30a: a Drowned the coming turn sinks is set up, not killed: the cast's chips say "Hits for
@@ -305,6 +327,10 @@ export function describeHint(
     if (state.battle.calm) {
       return { text: t('hint.calm'), unit: null, tiles: [], select: null, kind: plan.kind };
     }
+    // daily31: the Drowned are left standing on purpose: the goal needs them next turn.
+    if (plan.route === 'hold') {
+      return { text: t('hint.hold'), unit: null, tiles: [], select: null, kind: plan.kind };
+    }
     // critic5 #10: a hero still standing by has nothing useful, so ending with them is a choice.
     const idle = (plan.idle ?? []).map(wrightName);
     const names = idle.length > 1 ? andList(idle) : idle[0];
@@ -318,8 +344,11 @@ export function describeHint(
   }
   const who = wrightName(a.unit);
   if (stage === 1) {
+    // daily31 (panel23g-b #1): no safe way to the bonus goal is said early, in one short line,
+    // not left for the last turn's "Wins, no ★".
+    const need = plan.bonusOut ? NEED[state.battle.bonus?.kind ?? ''] : null;
     return {
-      text: t('hint.try', { who }),
+      text: need ? t('hint.tryOut', { who, need }) : t('hint.try', { who }),
       unit: a.unit,
       tiles: [],
       select: { unit: a.unit, ability: null, armed: null },
