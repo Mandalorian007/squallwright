@@ -404,17 +404,16 @@
       "3": "Fin del Acto II"
     },
     "barks": {
+      "overboard": {
+        "osric": ["Uno al agua. No te confíes.", "¡Al agua!", "Al hoyo. Cuidado dónde pisas."]
+      },
       "firstKill": {
         "wren": [
           "¡Uno menos! ¿Lo habéis visto?",
           "¡Zas! A la abuela le habría encantado.",
           "¡Uno fuera! ¿Quién sigue?"
         ],
-        "osric": [
-          "Uno al agua. No te confíes.",
-          "Uno menos en mi costa.",
-          "Fuera. Y que no vuelva."
-        ],
+        "osric": ["Uno fuera. No te confíes.", "Uno menos en mi costa.", "Fuera. Y que no vuelva."],
         "hesper": ["Uno. Voy contando.", "Uno menos. Estupendo.", "Ese vuelve pronto a casa."]
       },
       "kill": {
@@ -516,7 +515,12 @@
         ]
       },
       "slam": {
-        "osric": ["Cuidado con la pared.", "Hala, fuera.", "Y no vuelvas a mi costa.", "¡Al agua!"]
+        "osric": [
+          "Cuidado con la pared.",
+          "Hala, fuera.",
+          "Y no vuelvas a mi costa.",
+          "Eso deja marca."
+        ]
       },
       "won": {
         "wren": [

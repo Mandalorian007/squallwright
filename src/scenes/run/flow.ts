@@ -64,6 +64,8 @@ import {
   type Screen,
   screenOf,
   totalsOf,
+  UNLOCK_PIPS_MAX,
+  unlockWords,
 } from './view';
 
 /** The run-win beat (critic3 #10): the heroes and confetti before the stats card fades in. */
@@ -466,7 +468,16 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
             ? t('flow.region.hintLast')
             : null;
     const other = ctl.legal().filter((a) => a.type !== 'chooseRegion');
-    return [body, foot(hint, ...others(other), go)];
+    // fix29b (panel23e-a F8: the region map had no way back): Back to the title, where Continue
+    // picks the run up again (it is saved).
+    const back: HTMLElement[] = [];
+    if (deps.onQuit) {
+      const b = button('sw-run__ghost', t('flow.region.back'), () => deps.onQuit?.());
+      b.dataset.testid = 'run-region-back';
+      b.setAttribute('aria-label', t('flow.end.quit'));
+      back.push(b);
+    }
+    return [body, foot(hint, ...back, ...others(other), go)];
   };
 
   // ---- reward ----
@@ -588,14 +599,14 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const next = got ? deps.unlockNext?.() : null;
     if (next) {
       if (extra.childElementCount > 0) extra.append(' · ');
-      const line = el('span', 'sw-run__unlock', t('flow.reward.unlockNext', next));
+      const line = el('span', 'sw-run__unlock', unlockWords(next));
       line.dataset.testid = 'run-unlock-next';
       extra.append(line);
     }
     if (extra.childElementCount > 0) win.append(extra);
     // feel27: the unlock's meter under its line: a pip per star to the next unlock, and the ones
     // this win earned pop in after the big stars (a tick each), so the stars visibly go somewhere.
-    if (next?.pips && next.pips <= 14) {
+    if (next?.pips && next.pips <= UNLOCK_PIPS_MAX) {
       const lit = next.lit ?? 0;
       const fresh = Math.min(lit, next.fresh ?? 0);
       const meter = el('div', 'sw-run__upips');
@@ -1215,9 +1226,11 @@ const STAR_STYLE = `
 @media (prefers-reduced-motion: reduce) { .sw-run__upip[data-fresh], .sw-run__stop[data-state='won'],
   .sw-run__stop[data-state='next'] { animation: none; } }
 /* A laptop-height landscape card has no spare rows: the road goes on one line, small, and the
-   meter leaves its line to say it; a phone on its side keeps the road's words alone. */
+   meter's pips shrink to a thin row under its line (fix29b, panel23e-a F3: hiding them left a
+   phone on its side with no meter and no road at all). */
 @media (orientation: landscape) and (max-height: 800px) {
-  .sw-run__upips { display: none; }
+  .sw-run__upips { gap: 3px; margin: -3px 0 1px; }
+  .sw-run__upip { width: 8px; height: 8px; border-width: 1.5px; }
   .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0; }
   .sw-run__stop { width: 22px; height: 22px; font-size: 12px; }
   .sw-run__stop[data-boss] { width: 26px; height: 26px; }
@@ -1231,7 +1244,15 @@ const STAR_STYLE = `
     align-items: center; column-gap: 12px; row-gap: 6px; }
   .sw-run__win:has(.sw-run__road) .sw-run__tail > .sw-run__chips { margin-top: 0; }
 }
-@media (orientation: landscape) and (max-height: 520px) { .sw-run__stops { display: none; } }
+/* fix29b: a phone on its side keeps the road's stops too, smaller and tight. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sw-run__stops { padding-block: 6px; margin-block: -6px; }
+  .sw-run__stop { width: 18px; height: 18px; font-size: 10px; border-width: 1.5px; }
+  .sw-run__stop[data-boss] { width: 22px; height: 22px; }
+  .sw-run__stopico, .sw-run__stop[data-boss] .sw-run__stopico { width: 12px; height: 12px; }
+  .sw-run__leg { width: 8px; height: 2px; }
+  .sw-run__road { gap: 8px; }
+}
 .sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
 .sw-stars-tally { color: var(--sc-gold); font-weight: 800; font-size: 16px; white-space: nowrap; }
 .sw-run__pip[data-stars='3'] { background: var(--sc-gold); border-color: var(--sc-gold); }

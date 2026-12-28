@@ -859,7 +859,8 @@
         "other": "Pick a region, then Set out. Your saved upgrades wait for the next boss."
       },
       "hintAny": "Pick a region, then Set out. Any order; the Bay comes last.",
-      "hintLast": "The last region. Break the Engine."
+      "hintLast": "The last region. Break the Engine.",
+      "back": "Back"
     },
     "reward": {
       "safeAre": "{region} are safe",
@@ -1135,6 +1136,7 @@
     "to": {
       "the": "the {name}",
       "name": "{name}",
+      "through": "through {name}",
       "water": "the water",
       "litTile": "the lit tile"
     },

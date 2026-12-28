@@ -843,7 +843,8 @@
         "other": "Elige una región y pulsa Partir. Tus mejoras guardadas esperan al próximo jefe."
       },
       "hintAny": "Elige una región y pulsa Partir. En cualquier orden; la Bahía va al final.",
-      "hintLast": "La última región. Rompe el Motor."
+      "hintLast": "La última región. Rompe el Motor.",
+      "back": "Volver"
     },
     "reward": {
       "safeAre": "{region} está a salvo",
@@ -1119,6 +1120,7 @@
     "to": {
       "the": "al {name}",
       "name": "a {name}",
+      "through": "a través de {name}",
       "water": "al agua",
       "litTile": "a la casilla iluminada"
     },

@@ -179,6 +179,12 @@ export class Impact {
     this.slowLeft = 0;
   }
 
+  /** fix29b: drop any hold but let a slow-down run out (a settle's sync). */
+  settle(): void {
+    this.hold = 0;
+    this.heldNow = 0;
+  }
+
   get frozen(): boolean {
     return this.hold > 0 || this.heldNow > 0;
   }

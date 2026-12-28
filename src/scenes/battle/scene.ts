@@ -104,6 +104,15 @@ export function mountScene(scene: BattleCore): void {
       const p = scene.render.toScreen(x, y);
       return { x: r.left + p.px, y: r.top + p.py };
     },
+    bodyOf(unit) {
+      const r = scene.canvas.getBoundingClientRect();
+      const b = scene.render.bodyRect?.(unit);
+      return b ? { x: r.left + b.x, y: r.top + b.y, w: b.w, h: b.h } : null;
+    },
+    pickAt(x, y) {
+      const r = scene.canvas.getBoundingClientRect();
+      return scene.render.pick(x - r.left, y - r.top);
+    },
     skip: () => scene.queue.skip(),
     latency: () => ({
       handler: [...scene.latency.handler],

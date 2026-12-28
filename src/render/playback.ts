@@ -111,8 +111,10 @@ export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.0 } as cons
  * `SIG_SLOW_K` speed), a camera push-in and their own sting. Once per battle each. Reduced
  * motion keeps the word and the sound and drops the slow-down and the push.
  */
-export const SIG_SLOW_MS = 460;
-export const SIG_SLOW_K = 0.28;
+// fix29b (panel23e-a: "the slow-down isn't felt"): longer and slower, and its wall time is no
+// longer clipped by MAX_HOLD (the queue settled, and the settle's sync cut the slow short).
+export const SIG_SLOW_MS = 600;
+export const SIG_SLOW_K = 0.25;
 export const SIG_PUSH_MS = 760;
 /** bossfeel15: the boss-fall camera push-in, ms (in, hold, then back). */
 const BOSS_PUSH_MS = 1300;
@@ -784,7 +786,9 @@ export class Playback {
     this.anims.length = 0;
     this.busyUntil.clear();
     this.npending = 0;
-    this.impact.reset();
+    // fix29b: a sync drops the holds but lets a signature slow-down run out (it is at most
+    // MAX_SLOW): the queue's settle used to cut Rime's first shatter short.
+    this.impact.settle();
   }
 
   private add(
@@ -832,6 +836,8 @@ export class Playback {
     const m = this.model;
     const j = this.juice ? this.clocked : null;
     let hold = 0;
+    // fix29b: a signature moment's slow-down, wall seconds, outside MAX_HOLD's cap.
+    let sig = 0;
     this.hasSrc = this.carrySrc;
     this.carrySrc = false;
     // fx11: the group after Gust's cast is its hurl; after Rime's, its lance.
@@ -1125,7 +1131,7 @@ export class Playback {
             !this.sigShatter
           ) {
             this.sigShatter = true;
-            hold += this.signature(
+            sig += this.signature(
               'sting.shatter',
               land,
               e.at.x + (u.size - 1) / 2,
@@ -1192,7 +1198,7 @@ export class Playback {
             if (fp) {
               this.sigFall = true;
               sigFall = true;
-              hold += this.signature('sting.gale', fp.t - DEATH.blown * 0.4, fp.x, fp.y);
+              sig += this.signature('sting.gale', fp.t - DEATH.blown * 0.4, fp.x, fp.y);
             }
           } else if (
             e.side === 'drowned' &&
@@ -1203,7 +1209,7 @@ export class Playback {
           ) {
             // hook28: the player's first shatter of the battle (here, one that kills).
             this.sigShatter = true;
-            hold += this.signature(
+            sig += this.signature(
               'sting.shatter',
               a.start,
               e.at.x + (u.size - 1) / 2,
@@ -1630,7 +1636,7 @@ export class Playback {
     this.carrySrc = this.hasSrc && events.length === 1 && events[0]!.type === 'cast';
     const only = events.length === 1 ? events[0]! : null;
     this.castWas = only && only.type === 'cast' ? only.ability : null;
-    return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold);
+    return Math.max(0, end - this.clock) + Math.min(MAX_HOLD, hold) + sig;
   }
 
   /**

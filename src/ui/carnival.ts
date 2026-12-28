@@ -662,6 +662,9 @@ ${PP} .sw-turn__text:has(.sw-turn__bonus:not([hidden])) .sw-turn__aim { display:
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -60%) rotate(-4deg) scale(1); } }
 ${PL} .sw-bonus-stamp { top: 22%; font-size: 18px; }
+/* fix29b: earned by the winning blow, low and late, so SAVED! and TOWN SAFE! both read. */
+.sw-bonus-stamp[data-win] { top: 70%; animation-fill-mode: both; }
+${PL} .sw-bonus-stamp[data-win] { top: 80%; }
 @media (prefers-reduced-motion: reduce) { .sw-bonus-stamp { animation: none; } }
 ${PP} .sw-turn__btns { gap: 4px; }
 ${PP} .sw-turn__btns .sw-hb { margin-bottom: 0; }

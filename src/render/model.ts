@@ -70,6 +70,8 @@ export interface UnitView {
   /** What the 3D model was last told (render bookkeeping). */
   marching: boolean;
   shown: UnitPose;
+  /** fix29b: a step aside, world units along the screen's across axis (nudge.ts). */
+  nudge: number;
 }
 
 export function newTileView(): TileView {
@@ -106,6 +108,7 @@ export function newUnitView(id: UnitId): UnitView {
     gone: false,
     marching: false,
     shown: 'idle',
+    nudge: 0,
     seed: ((h >>> 0) % 1000) / 1000,
   };
 }

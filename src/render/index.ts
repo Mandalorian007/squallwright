@@ -37,6 +37,7 @@ import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
+import { nudgeX, nudgeZ, stepNudges } from './nudge';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { MARK_LAYER, Overlays } from './overlays';
 import { BoardBadges } from './overlays-dom';
@@ -157,6 +158,14 @@ const PORTRAIT_CORNER_IN = 0.5;
 const LANDSCAPE_SKIRT = 1.3;
 /** Most a unit's pick box rises above its feet, world units (per tile of size). */
 const PICK_TALL = { wright: 1.0, drowned: 0.8 };
+/** fix29b: a body's footprint corners, and the headroom over its top a tap still counts, CSS px. */
+const CORNERS = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+] as const;
+const BODY_HEADROOM_PX = 6;
 const boxMin = [0, 0, 0];
 const boxMax = [0, 0, 0];
 
@@ -417,8 +426,8 @@ export function createRender(ctx: SwCtx): BoardView {
 
   /** A unit's box for the occlusion pass: its model's measured box, or the stand-in's. */
   const unitBox = (u: UnitView, out: UnitBox): boolean => {
-    out.cx = space.wx(u.x) + (u.size - 1) / 2;
-    out.cz = space.wz(u.y) + (u.size - 1) / 2;
+    out.cx = space.wx(u.x) + (u.size - 1) / 2 + nudgeX(u.nudge);
+    out.cz = space.wz(u.y) + (u.size - 1) / 2 + nudgeZ(u.nudge);
     if (units.has(u.id)) {
       if (!units.hitBox(u.id, boxMin, boxMax)) return false;
       const half = Math.max((boxMax[0]! - boxMin[0]!) / 2, (boxMax[2]! - boxMin[2]!) / 2);
@@ -634,6 +643,33 @@ export function createRender(ctx: SwCtx): BoardView {
     return { kind: 'tile', x, y };
   };
 
+  /**
+   * fix29b (panel23e-a F9: a tap on a beetle's body read "only goes straight"): a unit's body on
+   * screen, the whole projected box (its four footprint corners and its top), plus a little
+   * headroom. The forgiving pick used a box narrower than the model (its footprint's half-width
+   * unprojected), so a tap on the shell's side or top fell through to the tile behind it.
+   */
+  const bodyRect = (u: UnitView, out: { x0: number; y0: number; x1: number; y1: number }) => {
+    if (!unitBox(u, pickBox)) return false;
+    const { cx, cz, r, y0, y1 } = pickBox;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let bottom = -Infinity;
+    for (const [dx, dz] of CORNERS) {
+      cam.toScreen(cx + dx * r, y0, cz + dz * r, scr);
+      if (scr.px < x0) x0 = scr.px;
+      if (scr.px > x1) x1 = scr.px;
+      if (scr.py > bottom) bottom = scr.py;
+    }
+    cam.toScreen(cx, y1, cz, scr);
+    out.x0 = x0;
+    out.x1 = x1;
+    out.y0 = scr.py - BODY_HEADROOM_PX;
+    out.y1 = bottom;
+    return true;
+  };
+  const bodyR = { x0: 0, y0: 0, x1: 0, y1: 0 };
+
   const pick = (px: number, py: number): Pick | null => {
     if (model.w === 0) return null;
     fitCamera();
@@ -654,8 +690,8 @@ export function createRender(ctx: SwCtx): BoardView {
         if (units.has(u.id) && units.hitBox(u.id, boxMin, boxMax)) {
           // Centred on the unit's tiles and clamped, so a raised sail or staff never swallows
           // the tiles behind it: at most PICK_TALL high and inside its own footprint.
-          const cx = space.wx(u.x) + (u.size - 1) / 2;
-          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const cx = space.wx(u.x) + (u.size - 1) / 2 + nudgeX(u.nudge);
+          const cz = space.wz(u.y) + (u.size - 1) / 2 + nudgeZ(u.nudge);
           const half = Math.max((boxMax[0]! - boxMin[0]!) / 2, (boxMax[2]! - boxMin[2]!) / 2);
           const r = Math.min(Math.max(0.3, half), 0.42 * u.size);
           const tall = (u.side === 'wright' ? PICK_TALL.wright : PICK_TALL.drowned) * u.size;
@@ -664,8 +700,8 @@ export function createRender(ctx: SwCtx): BoardView {
         } else {
           const box = u.side === 'wright' ? WRIGHT_BOX : DROWNED_BOX;
           const k = u.size === 2 ? 1.6 : 1;
-          const cx = space.wx(u.x) + (u.size - 1) / 2;
-          const cz = space.wz(u.y) + (u.size - 1) / 2;
+          const cx = space.wx(u.x) + (u.size - 1) / 2 + nudgeX(u.nudge);
+          const cz = space.wz(u.y) + (u.size - 1) / 2 + nudgeZ(u.nudge);
           const r = box.r * k + (u.size - 1) * 0.3;
           const fy = feetAt(u) + u.lift;
           t = rayBox(cx - r, fy, cz - r, cx + r, fy + box.h * k, cz + r);
@@ -800,18 +836,13 @@ export function createRender(ctx: SwCtx): BoardView {
       deep = diamondDepth(px, py, s.px, s.py, thw, thh) < BARE_SNAP_DEPTH;
     }
     if (see < 0.5) {
-      const u = cam.unitsPerPx;
       for (let i = 0; i < model.units.length; i++) {
         const v = model.units[i]!;
-        if (v.gone || v.alpha < 0.3 || !unitBox(v, pickBox)) continue;
+        if (v.gone || v.alpha < 0.3) continue;
         // Well inside a bare tile, the selected wright's own body never takes the tap (ux10).
         if (deep && selection && v.id === selection.unit) continue;
-        cam.toScreen(pickBox.cx, pickBox.y0, pickBox.cz, scr);
-        const fx = scr.px;
-        const fy = scr.py;
-        cam.toScreen(pickBox.cx, pickBox.y1, pickBox.cz, scr);
-        const half = (pickBox.r * 1.2) / u;
-        targets.rect(-(i + 1), fadedUnit(i) ? 0 : 1, fx - half, scr.py, fx + half, fy);
+        if (!bodyRect(v, bodyR)) continue;
+        targets.rect(-(i + 1), fadedUnit(i) ? 0 : 1, bodyR.x0, bodyR.y0, bodyR.x1, bodyR.y1);
       }
     }
     const k = targets.best(px, py, SNAP_RADIUS, !deep);
@@ -881,6 +912,7 @@ export function createRender(ctx: SwCtx): BoardView {
 
   /** Per frame: place every model where playback has its view, pose it, light it. */
   const driveUnits = (dt: number): void => {
+    stepNudges(model.units, dt);
     for (let i = 0; i < model.units.length; i++) {
       const u = model.units[i]!;
       if (!units.has(u.id)) continue;
@@ -898,7 +930,13 @@ export function createRender(ctx: SwCtx): BoardView {
       if (it && it.kind === 'line' && it.drag && !u.frozen) {
         u.facing = Math.atan2(-DIR_Y[it.dir], DIR_X[it.dir]);
       }
-      units.place(u.id, cx, feetAt(u) + u.lift, cz, u.facing + u.spin + Math.PI / 2);
+      units.place(
+        u.id,
+        cx + nudgeX(u.nudge),
+        feetAt(u) + u.lift,
+        cz + nudgeZ(u.nudge),
+        u.facing + u.spin + Math.PI / 2,
+      );
       // death7: a dying unit's whirl, tumble and slump (feel7 C1); 0/1 otherwise.
       units.deathPose(u.id, u.tumble, u.squat, u.pitch, u.scale);
       // fall9: no x-ray for a unit below the board's top (going down a chasm, sinking): its
@@ -1284,6 +1322,13 @@ export function createRender(ctx: SwCtx): BoardView {
     highlight(tiles, unit): void {
       overlays.cueTiles = tiles && tiles.length > 0 ? tiles.map((t) => ({ x: t.x, y: t.y })) : null;
       overlays.cueUnit = unit;
+    },
+
+    bodyRect(unit: string): { x: number; y: number; w: number; h: number } | null {
+      fitCamera();
+      const u = model.byId.get(unit);
+      if (!u || u.gone || !bodyRect(u, bodyR)) return null;
+      return { x: bodyR.x0, y: bodyR.y0, w: bodyR.x1 - bodyR.x0, h: bodyR.y1 - bodyR.y0 };
     },
 
     toScreen(x: number, y: number, height = 0): { px: number; py: number } {

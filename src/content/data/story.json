@@ -419,6 +419,9 @@
     "3": "Act II ends"
   },
   "barks": {
+    "overboard": {
+      "osric": ["One overboard. Don't get cocky.", "Overboard!", "Down the hole. Mind your step."]
+    },
     "firstKill": {
       "wren": [
         "Got one! Did everyone see that?",
@@ -426,7 +429,7 @@
         "One down! Who's next?"
       ],
       "osric": [
-        "One overboard. Don't get cocky.",
+        "One down. Don't get cocky.",
         "That's one less on my coast.",
         "Gone. Good riddance."
       ],
@@ -503,7 +506,7 @@
       ]
     },
     "slam": {
-      "osric": ["Mind the wall.", "Off you go.", "And stay off my coast.", "Overboard!"]
+      "osric": ["Mind the wall.", "Off you go.", "And stay off my coast.", "That'll leave a dent."]
     },
     "won": {
       "wren": [
