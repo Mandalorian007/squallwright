@@ -24,7 +24,7 @@ import type { SwCtx } from '../../game/engine';
 import { readSettings } from '../../game/settings';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
-import { battleGoals, battleStars, bonusStarAt, starsFor } from '../../rules';
+import { battleGoals, battleStars, bonusStarAt, nextBattleTakesLevel, starsFor } from '../../rules';
 import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
 import type {
   Action,
@@ -561,6 +561,10 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     } else if (
       got === 3 &&
       g.run?.difficulty !== 'tempest' &&
+      // polish31: never while the next battle is still a short-party lesson, which plays at
+      // Squall whatever the level (the nudge promised a Tempest that came a battle late).
+      g.run &&
+      nextBattleTakesLevel(g.run) &&
       readSettings().difficulty !== 'tempest'
     ) {
       const nudge = el(

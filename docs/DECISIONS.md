@@ -693,6 +693,7 @@ The rollout has three gates:
 - **Rule:** a locale is an overlay, `text.<l>.json` plus `content.<l>.json`, merged over English before validation and rule-number filling (`src/content/locale.ts`). Spanish is complete (1135 of 1135 text keys, 313 content strings); native review is pending before v1.0.
 - **Locale:** fixed per page load: `?lang`, then `settings.lang` (read in `src/game/locale-boot.ts`, the first import in `main.ts`), then `navigator.language`, then `en`. The Settings Language row saves and reloads. `?lang=xx` is a dev pseudo-locale for fit checks.
 - **Names:** proper names (heroes, bosses, places) stay English; the Drowned are "Ahogados".
+- **Names, amended (2026-12-28; polish31):** region names are translated in Spanish ("El Carrizal", "Los Acantilados", "Las Ciénagas Heladas", "La Bahía Ahogada"), because the Battles list headers read as untranslated English. Heroes, bosses and battle maps keep their English names.
 - **Checks:** check-copy flags single capitalised words in player sinks and words next to holes; `i18n22.spec` covers es and xx fit on every key screen. Records shows achievement names from copy (`words.ach.<id>`).
 
 ## D-085 · Panel 23 fixes (2026-12-27; fix23a, flow23)
@@ -743,3 +744,8 @@ Pull-back hooks. The title shows the Daily streak (days in a row with a finished
 
 ## D-093 · Easy-to-change pass (2026-12-27; change27)
 Easy-to-change pass: hero names, rule numbers in copy, map pools and threat colour come from one source each; brittle tests derive from data; rules/types re-exports all of tuning; docs/cookbook.md has a recipe per request type.
+
+## D-094 · Panel 23g polish (2026-12-28; polish31)
+- **Unlock progress:** every place (run reward, replay card, one-more card, Records) says the stars still to earn, "6 ★ to unlock Dusk"; Records rows say "6 ★ to go". No "a/b" totals anywhere: the meter (pips − lit) and the record (need − got) give the same number.
+- **Difficulty:** a replay from the Battles list plays at the level set in Settings (Tempest tag, no Hint; Calm halves waves). The tutorial run's short-party battles still play at Squall, so the reward's "Try Tempest" nudge waits until the next battle will take the level, and Settings says changes apply "once all three heroes have joined".
+- **Hint:** a line whose own step hits a house says "Costs a house", and that is never the part cut to fit 10 words. The pin's tip sits on its tile's centre, and a tap on the pin counts as a tap on that tile.

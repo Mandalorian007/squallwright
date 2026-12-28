@@ -10,6 +10,7 @@ import {
   DIFFICULTY_IDS,
   type DifficultyDef,
   difficultyApplies,
+  nextBattleTakesLevel,
   runDifficulty,
   withDifficulty,
 } from './difficulty';
@@ -101,6 +102,17 @@ describe('a run at a level', () => {
     expect(d.run!.difficulty).toBe(undefined);
     expect(withDifficulty(d, 'calm')).toBe(d);
     expect(difficultyApplies({ ...d.run!, difficulty: 'tempest' })).toBe(false);
+  });
+
+  it('polish31: the next battle takes the level only once the party will be whole', () => {
+    const r = rules.newRun({ seed: 'p', mode: 'standard', date: null, difficulty: 'tempest' }).run!;
+    // The tutorial run: Wren alone, then Wren and Osric; Hesper joins for battle 3.
+    expect(nextBattleTakesLevel({ ...r, party: ['wren'] })).toBe(false);
+    expect(nextBattleTakesLevel({ ...r, party: ['wren', 'osric'] })).toBe(true);
+    expect(nextBattleTakesLevel({ ...r, party: ['wren', 'osric', 'hesper'] })).toBe(true);
+    const { party: _p, ...whole } = r;
+    expect(nextBattleTakesLevel(whole)).toBe(true);
+    expect(nextBattleTakesLevel({ ...r, mode: 'daily' })).toBe(false);
   });
 
   it('a Squall run battle is exactly the one before difficulty20', () => {

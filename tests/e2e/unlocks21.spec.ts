@@ -209,11 +209,13 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   await expect(tid(page, 'records')).toBeVisible();
   await expect(tid(page, 'unlock-hoarfrost')).toHaveAttribute('data-earned', '');
   await expect(tid(page, 'unlock-dusk')).not.toHaveAttribute('data-earned', '');
+  // polish31: the stars still to earn, as on the cards.
   await expect(tid(page, 'unlock-dusk')).toContainText(
-    copy('unlocks.progress', { got: AFTER_WIN, need: AT[1]! }),
+    copy('unlocks.progress', { n: AT[1]! - AFTER_WIN }),
   );
+  const duskName = (await tid(page, 'unlock-dusk').locator('.sw-records__name').textContent())!;
   await expect(tid(page, 'records-unlocks-progress')).toContainText(
-    copy('unlocks.progress', { got: AFTER_WIN, need: AT[1]! }),
+    copy('flow.reward.unlockNext', { n: AT[1]! - AFTER_WIN, name: duskName }),
   );
   // No scheme earned yet: no colour row.
   await expect(tid(page, 'scheme-usual')).toHaveCount(0);

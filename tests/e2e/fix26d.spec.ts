@@ -117,8 +117,8 @@ for (const lang of ['en', 'es'] as const) {
     await expect(best).toHaveAttribute('data-best', '3');
     const line = tid(page, 'replay-unlock-next');
     await expect(line).toBeVisible();
-    await expect(line).toHaveText(copyStart('flow.reward.unlockNext', { got: 3, need: 6 }));
-    await expect(line).toContainText('3/6'); // literal: the numbers the copy is filled with
+    // polish31: the stars still to earn, as everywhere (3 of 6 → 3 to go).
+    await expect(line).toHaveText(copyStart('flow.reward.unlockNext', { n: 3 }));
     // It sits between the result's lines and its buttons, all of it on screen.
     const box = await line.boundingBox();
     const again = await tid(page, 'replay-again').boundingBox();

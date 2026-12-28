@@ -263,6 +263,25 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
     }
   });
 
+  it('polish31: a move-then step still says what it does', () => {
+    const f = describeHint(state, step({ setsUp: 1 }, true))!;
+    expect(f.text).toContain(t('hint.setsUp', { n: 1 }));
+    expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+  });
+
+  it('polish31: a line whose own step hits a house says so, whatever else it does', () => {
+    for (const move of [false, true])
+      for (const g of [{ housesHit: 1 }, { housesHit: 1, saved: 1 }, { housesHit: 2, kills: 1 }]) {
+        const f = describeHint(state, step(g, move))!;
+        expect(f.text, f.text).toContain(t('hint.costsHouse', { n: g.housesHit }));
+        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+      }
+    // Free of houses: never says it.
+    expect(describeHint(state, step({ saved: 1 }))!.text).not.toContain(
+      t('hint.costsHouse', { n: 1 }),
+    );
+  });
+
   it('a win that forfeits the bonus says so; one that earns it says that (bug 1)', () => {
     const lose = describeHint(state, step({ win: true, bonus: 'loses' }))!;
     expect(lose.text).toContain(t('hint.winNoBonus'));

@@ -136,6 +136,7 @@ export {
   type DifficultyId,
   difficultyApplies,
   isDifficulty,
+  nextBattleTakesLevel,
   runDifficulty,
   withDifficulty,
 } from './difficulty';

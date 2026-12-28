@@ -564,12 +564,16 @@ async function main(root: HTMLElement): Promise<void> {
     if (!map) return toTitle({ battles: true });
     const region = pack.regions[map.region];
     const seed = `replay-${mapId}-${Date.now().toString(36)}`;
+    const level = bot ? 'squall' : readSettings().difficulty;
     const setup = {
       ...setupForMap(pack, mapId, { seed }),
       // As a run plays it: the map's own deck and Drowned, else its region's.
       ...(region
         ? { deck: map.deck ?? region.deck, enemyPool: map.enemyPool ?? region.enemyPool }
         : {}),
+      // polish31 (panel23g-b #4): at the level set in Settings, as a run's battle plays it (its
+      // TEMPEST tag and no Hint on Tempest, halved waves on Calm). Bot replays stay at Squall.
+      ...(level !== 'squall' ? { difficulty: level } : {}),
     };
     const battle = contentAndRules().rules.newBattle(setup);
     return openBattle({ start: { version: 1, run: null, battle }, noSave: true, replay: true });
