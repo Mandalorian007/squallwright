@@ -458,6 +458,9 @@ export class HealthPips {
    */
   bodies: readonly number[] | null = null;
 
+  /** polish32: this frame's shown plates (x, y, w, h each, CSS px), for the floor words to keep off. */
+  readonly boxes: number[] = [];
+
   /** A name tag over the plate anchored at (ax, ay) would cover a unit other than `self`. */
   private tagCovers(self: number, ax: number, ay: number): boolean {
     const b = this.bodies;
@@ -651,6 +654,7 @@ export class HealthPips {
       }
     }
     this.place(n);
+    this.boxes.length = 0;
     for (let i = 0; i < n; i++) {
       const p = this.plates[i]!;
       const show = p.want;
@@ -685,6 +689,8 @@ export class HealthPips {
         p.shown = show;
         p.el.hidden = !show;
       }
+      if (show && p.w > 0)
+        this.boxes.push(p.x - p.w / 2 - p.left, p.y - p.h, p.w + p.left + p.right, p.h);
     }
     for (let i = n; i < this.plates.length; i++) {
       const p = this.plates[i]!;

@@ -70,6 +70,11 @@ export interface SettingsOptions {
   /** Tests pass their own store. */
   store?: SettingsSave;
   onClose?: () => void;
+  /**
+   * polish32 (panel23h-a): the run's three heroes have all joined, so the level note drops its
+   * "once all three heroes have joined" (said on battle 3's card, it read as wrong).
+   */
+  partyFull?: boolean;
 }
 
 /** Player-facing words, in one place (text.json `settings`). */
@@ -386,7 +391,7 @@ export function openSettings(opts: SettingsOptions): () => void {
   const D = difficultyWords();
   const levelNote = el(doc, 'p', { class: 'sw-set__note', 'data-testid': 'set-difficulty-note' });
   const showLevel = (d: DifficultyId) => {
-    levelNote.textContent = `${D.levels[d].line} ${D.change}`;
+    levelNote.textContent = `${D.levels[d].line} ${opts.partyFull ? D.changeNow : D.change}`;
   };
   showLevel(s.difficulty);
   list.append(
@@ -489,6 +494,7 @@ export const difficultyWords = (): DifficultyText => ({
   note: t('difficulty.note'),
   label: t('difficulty.label'),
   change: t('difficulty.change'),
+  changeNow: t('difficulty.changeNow'),
   back: t('difficulty.back'),
   levels: {
     calm: { name: t('difficulty.levels.calm.name'), line: t('difficulty.levels.calm.line') },

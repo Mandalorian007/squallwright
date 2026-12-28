@@ -786,7 +786,31 @@ const SCREENS5 = `
   :root[data-sw-text] .sw-run__win > .sw-run__eyebrow { display: none; }
   :root[data-sw-text] .sw-run__win .sw-stars--big .sw-star { font-size: clamp(30px, 8vmin, 40px); }
   :root[data-sw-text] .sw-run__win { padding-top: 8px; padding-bottom: 8px; }
+  /* polish32 (panel23h-b #1): the 1★ card (a two-line "Next time", the replay line) still put
+     Continue at y 633–689 on a 640 px screen. The town chip, heroes line and counts share rows,
+     and the gaps close up. */
+  :root[data-sw-text] .sw-run__win { gap: 5px; }
+  :root[data-sw-text] .sw-run__tail { flex-flow: row wrap; justify-content: center; column-gap: 10px; row-gap: 4px; }
+  :root[data-sw-text] .sw-run__tail > p.sw-run__heroes { display: inline-flex; padding: 0 4px; }
+  :root[data-sw-text] .sw-run__tail > .sw-run__heal { padding-top: 3px; padding-bottom: 3px; }
+  :root[data-sw-text] .sw-run__tail > .sw-run__chips { margin-top: 0; }
+  :root[data-sw-text] .sw-run__win .sw-stars__words { line-height: 1.22; }
 }
+/* polish32 (panel23h-b #1): whatever a card holds, its button is never off screen. On a short
+   upright phone the card's row may shrink below its content and scroll inside (it was overflow
+   hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
+    grid-template-rows: auto minmax(0, 1fr) auto 0; }
+  .sw-run[data-screen='reward'] .sw-run__center, .sw-run[data-screen='won'] .sw-run__center,
+  .sw-run[data-screen='lost'] .sw-run__center { min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    touch-action: pan-y; }
+  .sw-run[data-screen='reward'] .sw-run__center > *, .sw-run[data-screen='won'] .sw-run__center > *,
+  .sw-run[data-screen='lost'] .sw-run__center > * { flex-shrink: 0; }
+}
+/* Anywhere else a card taller than the screen scrolls the whole screen. */
+.sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
+  overflow-y: auto; overscroll-behavior: contain; }
 `;
 
 const STYLE_ID = 'sw-run-style';

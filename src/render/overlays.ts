@@ -1271,7 +1271,8 @@ export class Overlays {
     // the tile's left corner it had sat under the next wright's model, and read as hers.
     const rd = this.ready;
     if (rd) {
-      for (const u of m.units) {
+      for (let ui = 0; ui < m.units.length; ui++) {
+        const u = m.units[ui]!;
         if (u.gone || u.side !== 'wright' || rd.includes(u.id)) continue;
         // marks17b (two marks a tile): a done wright picked to look at wears the selection
         // ring and her plate; the check comes back when she is let go.
@@ -1285,6 +1286,7 @@ export class Overlays {
           // check steps aside with her, so it stays under her own feet.
           ox: DONE_NEAR + nudgeX(u.nudge),
           oz: DONE_NEAR + nudgeZ(u.nudge),
+          self: ui,
         });
       }
     }

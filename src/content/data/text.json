@@ -255,7 +255,7 @@
       },
       {
         "title": "See every attack",
-        "text": "Strike marks show where each Drowned strikes next. Stand on gold tiles to kill, blue to guard."
+        "text": "Strike marks show where each Drowned strikes next. Gold tiles kill, blue tiles guard or shatter."
       },
       {
         "title": "Move and act",
@@ -347,6 +347,7 @@
     "note": "You can change this any time in Settings.",
     "label": "Difficulty",
     "change": "Changes apply from the next battle, once all three heroes have joined.",
+    "changeNow": "Changes apply from the next battle.",
     "back": "Back",
     "levels": {
       "calm": {
@@ -1918,7 +1919,7 @@
     "streak": {
       "days": "{n, plural, one {# day} other {# days}}",
       "title": "Daily streak: {days}",
-      "comeBack": "Come back tomorrow to make it {n}.",
+      "comeBack": "Come back tomorrow to make\u00a0it\u00a0{n}.",
       "notWon": "Today is not won yet. You can play it again.",
       "stake": "Miss a day and it starts over.",
       "nextIn": "Next storm in {h}\u00a0h\u00a0{m}\u00a0min.",

@@ -1347,6 +1347,7 @@ export function createRender(ctx: SwCtx): BoardView {
         health.yieldTile = pinTile;
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
+        boardBadges.plates = see >= 0.5 ? null : health.boxes;
         boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5, bodies);
       }
       drawer.frame = null;

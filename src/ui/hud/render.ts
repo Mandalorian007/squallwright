@@ -202,6 +202,8 @@ export function mountRender(hud: HudCore): void {
    * fits. Tapping the card still opens it whole. Portrait has no rail.
    */
   const FIT_STEPS = ['more', 'next', 'when', 'fx', 'short'] as const;
+  /** polish32: the upright chip keeps its forecast: "Next:" goes, then the band ("RAIN / → Frost"). */
+  const FIT_STEPS_UPRIGHT = ['label', 'band'] as const;
   function fitRail(): void {
     const rail = hud.almanac.parentElement;
     hud.almanac.removeAttribute('data-fit');
@@ -212,11 +214,30 @@ export function mountRender(hud: HudCore): void {
     // A line squeezed inside the card counts as not fitting too: half a line is worse than none.
     const over = (): boolean =>
       box.scrollHeight > box.clientHeight + 1 ||
-      (!hud.almShort.hidden && hud.almShort.scrollHeight > hud.almShort.clientHeight + 2);
-    for (let n = 1; n <= FIT_STEPS.length && over(); n++) {
-      hud.almanac.setAttribute('data-fit', FIT_STEPS.slice(0, n).join(' '));
+      (!hud.almShort.hidden && hud.almShort.scrollHeight > hud.almShort.clientHeight + 2) ||
+      // polish32: a forecast cut across ("Next: Wi…" at 360) does not fit either.
+      [...hud.almanac.querySelectorAll<HTMLElement>('.sw-alm__then')].some(
+        (e) => e.offsetParent !== null && e.scrollWidth > e.clientWidth + 1,
+      );
+    const steps: readonly string[] = hud.portrait() ? FIT_STEPS_UPRIGHT : FIT_STEPS;
+    for (let n = 1; n <= steps.length && over(); n++) {
+      hud.almanac.setAttribute('data-fit', steps.slice(0, n).join(' '));
     }
   }
+
+  // polish32 (panel23h-a #1): the fit was judged only at a render, so a text size picked mid-battle
+  // (or a face that loaded late) left it judged at the old size: the landscape card shed its
+  // "Next" line at Larger and never took it back. It is judged again when either changes.
+  const doc = typeof document === 'undefined' ? null : document;
+  const root = doc?.documentElement;
+  if (typeof MutationObserver !== 'undefined' && root) {
+    const watch = new MutationObserver(() => {
+      if (hud.disposed) watch.disconnect();
+      else requestAnimationFrame(() => !hud.disposed && fitRail());
+    });
+    watch.observe(root, { attributes: true, attributeFilter: ['data-sw-text', 'data-locale'] });
+  }
+  void doc?.fonts?.ready.then(() => !hud.disposed && fitRail());
 
   // ---- Tutorial highlight (D-023) ----
   hud.hlEl = null;

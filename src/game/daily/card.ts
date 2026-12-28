@@ -66,6 +66,7 @@ const CSS = `
 .swdc__legend > span { white-space: nowrap; }
 /* hook28: "come back tomorrow". The streak, lit, then what is at stake and when. */
 .swdc__streak--hook { line-height: 1.4; }
+.swdc__keep { display: inline-block; max-width: 100%; }
 .swdc__streak--hook > b { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px;
   padding: 2px 9px 2px 6px; border-radius: 999px; background: rgba(6, 15, 18, 0.55);
   box-shadow: inset 0 0 0 1px rgba(255, 200, 61, 0.45); font-size: 14px; font-weight: 800;
@@ -284,16 +285,17 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
     b.dataset.state = 'safe';
     b.append(flameSvg(doc), t('hook.streak.title', { days }));
     add(p, 'strong', '', t('hook.streak.comeBack', { n: back.days + 1 }));
-    const tail: string[] = [
-      t('hook.streak.stake'),
-      t('hook.streak.nextIn', waitParts(back.msToNext)),
-    ];
+    const tail: string[] = [t('hook.streak.stake')];
     // A lost day still counts as played (PD-D); the line says it is not won (fix23a).
     if (!won) tail.push(t('hook.streak.notWon'));
     else if ((opts.streaks?.won ?? 0) >= 2) tail.push(count(w.streak.won, opts.streaks?.won ?? 0));
     const tries = streakLine(w, null, opts.attempts ?? 1);
     if (tries) tail.push(tries);
-    p.append(` ${tail.join(' ')}`);
+    // polish32 (panel23h-b: "Next storm in / 13 h 36 min."): the wait is one phrase, kept on one
+    // line where it fits (an inline block wraps inside only when the line is narrower than it).
+    p.append(` ${tail[0]} `);
+    add(p, 'span', 'swdc__keep', t('hook.streak.nextIn', waitParts(back.msToNext)));
+    if (tail.length > 1) p.append(` ${tail.slice(1).join(' ')}`);
   } else {
     const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false, won);
     if (streak) add(el, 'p', 'swdc__streak', streak);

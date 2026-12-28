@@ -1194,11 +1194,12 @@ function checkBonus(c: Check, p: string, m: Obj, sched: unknown[] | null, units:
 /** difficulty20: the level picker and the Settings row; a level's name is a button. */
 function checkDifficultyText(c: Check, v: unknown): void {
   const p = 'text.difficulty';
-  const d = c.exact(v, p, ['title', 'note', 'label', 'change', 'back', 'levels']);
+  const d = c.exact(v, p, ['title', 'note', 'label', 'change', 'changeNow', 'back', 'levels']);
   if (!d) return;
   for (const k of ['title', 'label', 'back'] as const) c.label(d[k], `${p}.${k}`);
   c.copy(d.note, `${p}.note`, 75);
   c.copy(d.change, `${p}.change`, 75);
+  c.copy(d.changeNow, `${p}.changeNow`, 75);
   const levels = c.exact(d.levels, `${p}.levels`, DIFFICULTY_LEVELS);
   if (!levels) return;
   for (const id of DIFFICULTY_LEVELS) {

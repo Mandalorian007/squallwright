@@ -65,6 +65,11 @@ export function difficultyApplies(run: RunState): boolean {
   return !(Array.isArray(run.party) && run.party.length < 3);
 }
 
+/** polish32: all three heroes have joined the run (a full run, or the tutorial run's third battle on). */
+export function partyFull(run: RunState): boolean {
+  return !Array.isArray(run.party) || run.party.length >= 3;
+}
+
 /**
  * polish31 (panel23g-a #3: "Tempest set before battle 2 only began at battle 3"): will the run's
  * next battle, after `continue`, play by the run's level? Not while the tutorial run's party is
