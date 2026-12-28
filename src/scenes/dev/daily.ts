@@ -8,6 +8,7 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { loadContent } from '../../content';
+import { HEROES } from '../../content/registry';
 import { type Controller, chooseBotAction, createController } from '../../game/controller';
 import { battleState } from '../../game/controller/replay';
 import {
@@ -98,7 +99,9 @@ const CSS = `
   border-top: 1px solid ${P.outline}; }
 `;
 
-const WRIGHT_NAME: Record<string, string> = { wren: 'Wren', osric: 'Osric', hesper: 'Hesper' };
+const WRIGHT_NAME: Record<string, string> = Object.fromEntries(
+  Object.entries(HEROES).map(([id, h]) => [id, h.name]),
+);
 const STEP_S = 0.07;
 
 function hoursLeft(now: Date): string {

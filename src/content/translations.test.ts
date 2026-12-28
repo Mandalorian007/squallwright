@@ -93,6 +93,37 @@ describe('content.es.json', () => {
   it('fills the same holes as the English', () => {
     expect(holeDiffs(contentEn, esContent)).toEqual([]);
   });
+  // change27: a new map, unit, upgrade or story line in English with no Spanish was silent (the
+  // English showed through). Every word field is translated; data fields (ids, rows, speakers)
+  // are not words. A new data field: add its key to NOT_WORDS. A hero's name stays as it is.
+  const NOT_WORDS = new Set([
+    ...['id', 'side', 'kind', 'abilities', 'nextPhase', 'exploit', 'def', 'wright', 'style'],
+    ...['order', 'mapPool', 'bossMap', 'enemyPool', 'deck', 'hardy', 'region', 'rows', 'deploy'],
+    ...['spawnZone', 'units', 'spawnSchedule', 'teaches', 'spawnCycle', 'who', 'mood', 'looksLike'],
+  ]);
+  const heroName = /^units\.(\w+)\.name$/;
+  it('translates every word field (coverage)', () => {
+    const missing = missingKeys(contentEn, esContent).filter((p) => {
+      const hero = heroName.exec(p)?.[1];
+      if (hero && (units as Record<string, { side?: string }>)[hero]?.side === 'wright')
+        return false;
+      return !NOT_WORDS.has(
+        p
+          .split('.')
+          .pop()!
+          .replace(/\[\d+\]$/, ''),
+      );
+    });
+    expect(missing, 'add these to content.es.json (or the key to NOT_WORDS)').toEqual([]);
+  });
+  it('gives each story scene as many lines as the English (the overlay goes by position)', () => {
+    const en = story.scenes as Record<string, { lines: unknown[] }>;
+    const es = (esContent.story as { scenes?: Record<string, { lines?: unknown[] }> }).scenes ?? {};
+    const off = Object.entries(en)
+      .filter(([id, sc]) => es[id]?.lines && es[id].lines.length !== sc.lines.length)
+      .map(([id, sc]) => `${id}: en ${sc.lines.length} lines, es ${es[id]?.lines?.length}`);
+    expect(off).toEqual([]);
+  });
 });
 
 describe('deepHoles', () => {

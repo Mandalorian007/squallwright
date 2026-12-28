@@ -13,6 +13,7 @@
  * place with no overshoot or rise; the screen shake, ribbon sweep and confetti are dropped.
  */
 import { sting } from '../audio/stings';
+import { THREAT_STD } from '../game/a11y/cb';
 import { prefersReducedMotion } from '../game/a11y/motion';
 import { FONT_DISPLAY } from '../game/fonts';
 import { type Typed, typedOf } from './health';
@@ -61,7 +62,7 @@ export type Project = (x: number, y: number, h: number, out: { px: number; py: n
  */
 export const JUICE_COLORS = {
   gold: '#ffc83d',
-  threat: '#e8323c',
+  threat: THREAT_STD.mark,
   heal: '#4fd18b',
   friendly: '#3aa0ff',
   cream: '#fff1cf',
@@ -198,7 +199,7 @@ const CSS = `
   align-items: center; justify-content: center; opacity: 0; will-change: transform, opacity;
   border-top: 4px solid ${OUT}; border-bottom: 4px solid ${OUT}; box-shadow: 0 6px 0 rgba(0,0,0,0.25); }
 .sw-ribbon[data-tone="you"] { background: linear-gradient(180deg, #5ab8ff, var(--sw-friendly, ${C.friendly}) 55%, #1f6fd1); }
-.sw-ribbon[data-tone="foe"] { background: linear-gradient(180deg, #ff5a64, var(--sw-threat, ${C.threat}) 55%, #a3151f); }
+.sw-ribbon[data-tone="foe"] { background: linear-gradient(180deg, #ff5a64, var(--sw-threat, ${C.threat}) 55%, ${THREAT_STD.stripe}); }
 .sw-ribbon[data-tone="gold"] { background: linear-gradient(180deg, #ffe07a, var(--sw-gold, ${C.gold}) 55%, #e08a00); }
 /* feel27: the won battle's ribbon rides above the board, clear of the bonus-star stamp on it. */
 .sw-ribbon[data-tone="win"] { top: 15.5%; background: linear-gradient(180deg, #ffe07a, var(--sw-gold, ${C.gold}) 55%, #e08a00); }

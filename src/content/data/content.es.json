@@ -16,9 +16,9 @@
   "abilities": {
     "bolt": {
       "name": "Rayo",
-      "text": "Da un rayo a una casilla en línea recta, a {range}, por {damage}. El rayo corre por el agua y el suelo mojado hasta todos los que estén dentro. Los otros héroes reciben 1.",
+      "text": "Da un rayo a una casilla en línea recta, a {range}, por {damage}. El rayo corre por el agua y el suelo mojado hasta todos los que estén dentro. Los otros héroes reciben {rules.boltShock}.",
       "action": "Rayo en línea recta",
-      "effect": "Da un rayo a una casilla a {range} en línea por {damage}, y a todos en el agua unida a ella (los otros héroes reciben 1)."
+      "effect": "Da un rayo a una casilla a {range} en línea por {damage}, y a todos en el agua unida a ella (los otros héroes reciben {rules.boltShock})."
     },
     "gust": {
       "name": "Ráfaga",
@@ -62,8 +62,8 @@
     },
     "splinter": {
       "name": "Astillas",
-      "text": "Cada rotura daña 1 a cada Ahogado de al lado.",
-      "effect": "Cada rotura daña 1 a los Ahogados de al lado."
+      "text": "Cada rotura daña {rules.splinter} a cada Ahogado de al lado.",
+      "effect": "Cada rotura daña {rules.splinter} a los Ahogados de al lado."
     },
     "glacier": {
       "name": "Glaciar",
@@ -77,13 +77,13 @@
     },
     "gale": {
       "name": "Vendaval",
-      "text": "La Ráfaga llega a 4 casillas, no {gust.maxRange}.",
-      "effect": "La Ráfaga de Osric llega a 4 casillas, no {gust.maxRange}."
+      "text": "La Ráfaga llega a {gust.galeReach} casillas, no {gust.maxRange}.",
+      "effect": "La Ráfaga de Osric llega a {gust.galeReach} casillas, no {gust.maxRange}."
     },
     "hoarfrost": {
       "name": "Escarcha dura",
-      "text": "La Escarcha hace 3 a un Ahogado, no {rime.damage}.",
-      "effect": "La Escarcha de Hesper hace 3 a un Ahogado, no {rime.damage}."
+      "text": "La Escarcha hace {rime.hoarfrost} a un Ahogado, no {rime.damage}.",
+      "effect": "La Escarcha de Hesper hace {rime.hoarfrost} a un Ahogado, no {rime.damage}."
     }
   },
   "regions": {

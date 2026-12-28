@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, copy, copyList, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, copyList, DEV_URL, frames, heroName, shot } from './helpers';
 
 const KEY = 'thunderclap:squallwright:settings';
 const PHONES = [
@@ -233,7 +233,8 @@ for (const [width, height] of PHONES) {
         expect(bad, what).toEqual([]);
       };
       await check('nothing selected');
-      for (const name of ['Wren', 'Osric', 'Hesper']) {
+      for (const id of ['wren', 'osric', 'hesper'] as const) {
+        const name = heroName(id);
         await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
         await frames(page);
         await check(`${name} selected`);
@@ -244,8 +245,7 @@ for (const [width, height] of PHONES) {
           await kit.first().click();
           await frames(page);
           await check(`${name} armed`);
-          if (name === 'Osric')
-            await shot(page, `settings20/${width}x${height}-battle-large-armed`);
+          if (id === 'osric') await shot(page, `settings20/${width}x${height}-battle-large-armed`);
           await page.locator('.sw-abil__cancel').click();
         }
       }

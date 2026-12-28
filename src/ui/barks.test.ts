@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HEROES } from '../content/registry';
 import { loadStory } from '../content/story';
 import type { Action, GameEvent, WrightId } from '../rules/types';
 import {
@@ -147,7 +149,7 @@ describe('barkMoment', () => {
 
   it("story17: a friend's line names the hurt hero", () => {
     const line = barkLine(loadStory(), 'allyHurt', 'hesper', freshMemory(), zero, 'osric');
-    expect(line).toContain('Osric');
+    expect(line).toContain(HEROES.osric.name);
     expect(line).not.toContain('{name}');
   });
 

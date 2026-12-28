@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
 import { t } from '../content/copy';
 import TEXT from '../content/data/text.json';
+import { HEROES } from '../content/registry';
 import type { GameState } from '../rules/types';
 import {
   createIntros,
@@ -92,7 +93,7 @@ describe('intro cards (refine2 #5, #6)', () => {
 
   it('fix26b (panel23d #3): the first daily names all 3 heroes and the three weathers', () => {
     const foot = introCopy('mode:daily')?.foot ?? '';
-    for (const name of ['Wren', 'Osric', 'Hesper']) expect(foot).toContain(name);
+    for (const h of Object.values(HEROES)) expect(foot).toContain(h.name);
     for (const w of ['rain', 'frost', 'gust'] as const)
       expect(foot).toContain(t(`intro.weather.${w}.name`));
     showIntroCard('mode:daily', { doc: document });

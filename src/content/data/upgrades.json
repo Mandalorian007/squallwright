@@ -31,8 +31,8 @@
     "id": "splinter",
     "wright": "hesper",
     "name": "Splinter",
-    "text": "Every shatter hits each Drowned next to it for 1.",
-    "effect": "Each shatter hits the Drowned next to it for 1."
+    "text": "Every shatter hits each Drowned next to it for {rules.splinter}.",
+    "effect": "Each shatter hits the Drowned next to it for {rules.splinter}."
   },
   "glacier": {
     "id": "glacier",
@@ -54,15 +54,15 @@
     "wright": "osric",
     "name": "Gale",
     "extra": true,
-    "text": "Gust reaches 4 tiles instead of {gust.maxRange}.",
-    "effect": "Osric's Gust reaches 4 tiles instead of {gust.maxRange}."
+    "text": "Gust reaches {gust.galeReach} tiles instead of {gust.maxRange}.",
+    "effect": "Osric's Gust reaches {gust.galeReach} tiles instead of {gust.maxRange}."
   },
   "hoarfrost": {
     "id": "hoarfrost",
     "wright": "hesper",
     "name": "Hoarfrost",
     "extra": true,
-    "text": "Rime hits a Drowned for 3 instead of {rime.damage}.",
-    "effect": "Hesper's Rime hits a Drowned for 3 instead of {rime.damage}."
+    "text": "Rime hits a Drowned for {rime.hoarfrost} instead of {rime.damage}.",
+    "effect": "Hesper's Rime hits a Drowned for {rime.hoarfrost} instead of {rime.damage}."
   }
 }

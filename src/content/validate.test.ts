@@ -85,6 +85,30 @@ describe('units', () => {
       delete c.u.beetle.armor;
     }, /units\.beetle\.armor: is missing/);
   });
+  test('looksLike names another Drowned with its own model (change27)', () => {
+    // Test-only units, so a real variant in units.json never collides with these cases.
+    const probe = (
+      c: Parameters<Parameters<typeof issuesAfter>[0]>[0],
+      id: string,
+      like: string,
+    ) => {
+      c.u[id] = { ...structuredClone(c.u.beetle), id, looksLike: like };
+      c.t.units[id] = structuredClone(c.t.units.beetle);
+    };
+    expectIssue(
+      (c) => probe(c, 'probe', 'no-such-unit'),
+      /units\.probe\.looksLike: must name another Drowned/,
+    );
+    expectIssue(
+      (c) => probe(c, 'probe', 'wren'),
+      /units\.probe\.looksLike: must name another Drowned/,
+    );
+    expectIssue((c) => {
+      probe(c, 'probe2', 'beetle');
+      probe(c, 'probe', 'probe2');
+    }, /units\.probe\.looksLike: must name another Drowned/);
+    expect(issuesAfter((c) => probe(c, 'probe', 'spitter'))).toEqual([]);
+  });
   test('id matches its key', () => {
     expectIssue((c) => {
       c.u.beetle.id = 'bettle';
@@ -332,8 +356,8 @@ describe('maps', () => {
   });
   test('starting Drowned are real, regular Drowned on legal tiles', () => {
     expectIssue((c) => {
-      c.m('millrace').units[0].def = 'crab';
-    }, /units\[0\]\.def: "crab" is not a unit/);
+      c.m('millrace').units[0].def = 'no-such-unit';
+    }, /units\[0\]\.def: "no-such-unit" is not a unit/);
     expectIssue((c) => {
       c.m('millrace').units[0].def = 'wren';
     }, /units\[0\]\.def: "wren" is a wright/);

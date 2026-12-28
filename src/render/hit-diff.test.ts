@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
+import { HEROES } from '../content/registry';
 import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { GameState, Preview } from '../rules/types';
@@ -161,7 +162,7 @@ describe('truth15: weather that freezes a hero warns like a blow (ITB critic: Fr
   it('the End turn forecast line says so: "<Name> freezes"', () => {
     const { state, id } = frostHero();
     const r = readPreview(rules.forecastTurn(state), true);
-    const name = id.charAt(0).toUpperCase() + id.slice(1);
+    const name = HEROES[id as keyof typeof HEROES].name;
     expect(r.text).toMatch(new RegExp(`${name} freezes`));
     expect(r.warn).toBe(true);
   });

@@ -69,7 +69,7 @@ import {
   type InstanceParams,
   writeInstanceParams,
 } from '@thunderclap-engine/engine/render';
-import { WRIGHT_IDS } from '../../content/registry';
+import { looksLike, WRIGHT_IDS } from '../../content/registry';
 import { motionScale, onReducedMotion } from '../../game/a11y/motion';
 import { AFFINE_FLOATS, affine, jointLocal, mul, trsFrom } from './affine';
 import { GLOWS } from './build';
@@ -216,9 +216,15 @@ export interface UnitModels {
   destroy(): void;
 }
 
-/** Rules unit defs to models (anything unknown draws nothing; the board can warn). */
+/**
+ * Rules unit defs to models: its own, else the one its units.json `looksLike` names (change27).
+ * Anything still unknown draws nothing (render/units/models.test.ts fails on such a unit).
+ */
 export function unitKindOf(def: string): ModelKind | null {
-  return (MODEL_KINDS as readonly string[]).includes(def) ? (def as ModelKind) : null;
+  const kinds = MODEL_KINDS as readonly string[];
+  if (kinds.includes(def)) return def as ModelKind;
+  const like = looksLike(def);
+  return kinds.includes(like) ? (like as ModelKind) : null;
 }
 
 /** Rules Dir to yaw: S faces +z (toward the camera's left-front), E +x, N −z, W −x. */

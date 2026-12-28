@@ -18,6 +18,7 @@
  * Positions come from a projection the render layer gives each frame (canvas CSS px); the layer
  * sits in the HUD's layout layer like the health plates (health.ts), under the HUD's panels.
  */
+import { THREAT_STD } from '../game/a11y/cb';
 import { SKULL_MASK } from './health';
 
 export type BadgeKind =
@@ -88,7 +89,7 @@ const CSS = `
 .sw-bdg[hidden] { display: none; }
 .sw-bdg--threat { width: 23px; height: 23px; }
 .sw-bdg--threat::before { content: ''; position: absolute; inset: 3px; transform: rotate(45deg); border-radius: 4px;
-  background: repeating-linear-gradient(45deg, #e8323c 0 4px, #a3151f 4px 7px); border: 2.5px solid #1a0d14;
+  background: repeating-linear-gradient(45deg, ${THREAT_STD.mark} 0 4px, ${THREAT_STD.stripe} 4px 7px); border: 2.5px solid #1a0d14;
   box-shadow: 0 2px 0 #1a0d14; }
 .sw-bdg--threat span { position: relative; color: #fff; font-size: 14px; text-shadow: 0 1px 0 #1a0d14, 0 0 3px #1a0d14; }
 .sw-bdg--done { width: 16px; height: 16px; border-radius: 50%; background: #e8e2cf; color: #0f1830;

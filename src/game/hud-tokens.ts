@@ -11,6 +11,7 @@
  * ink on gold 10.1:1. hud-tokens.test.ts pins all of them at 4.5:1 or better.
  */
 import { heroMap, WRIGHT_IDS } from '../content/registry';
+import { THREAT_STD } from './a11y/cb';
 
 export const HUD = {
   /** Slate glass, solid stops (a panel's top, middle and foot). */
@@ -34,8 +35,8 @@ export const HUD = {
   goldLo: '#7d6f55',
   /** Words on gold. */
   ink: '#1d1407',
-  threat: '#e8323c',
-  threatLo: '#a3151f',
+  threat: THREAT_STD.mark,
+  threatLo: THREAT_STD.stripe,
   heal: '#45d68e',
   /**
    * hearts18: hearts are the heroes' health alone, a warm rose (not threat red: red is danger).

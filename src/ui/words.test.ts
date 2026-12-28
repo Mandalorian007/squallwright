@@ -81,7 +81,9 @@ const card = (c: Partial<AlmanacCard>): AlmanacCard =>
 
 describe('words from content', () => {
   it('names wrights, abilities and upgrades from the content pack', () => {
-    expect(WRIGHT_NAME).toEqual({ wren: 'Wren', osric: 'Osric', hesper: 'Hesper' });
+    expect(WRIGHT_NAME).toEqual(
+      Object.fromEntries(Object.entries(HEROES).map(([id, h]) => [id, h.name])),
+    );
     expect(WRIGHT_ROLE.osric).toBe(t('units.osric.title'));
     expect(WRIGHT_ABILITIES.osric).toEqual(['gust']);
     expect(ABILITY_NAME.bolt).toBe('Bolt');

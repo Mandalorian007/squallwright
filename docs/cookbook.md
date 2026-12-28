@@ -1,8 +1,8 @@
 # Cookbook: how to add X
 
-The exact files and steps for each common request, as the code stands on 2026-12-26 (main
-bc4ef73). Every recipe was traced in the code; line numbers are approximate, so search for the
-symbol.
+The exact files and steps for each common request, as the code stands on 2026-12-27 (change27,
+which ran twelve owner requests as scratch trials and removed what tripped them). Every recipe
+was traced in the code; line numbers are approximate, so search for the symbol.
 
 **How to read a step.**
 - **[data]** is a JSON edit; **[code]** is a TypeScript edit.
@@ -21,10 +21,18 @@ edit to `docs/rules.md`, `docs/architecture.md` or `src/rules/types.ts` (contrac
 
 | Request | Size today | Recipe |
 |---|---|---|
-| A map or battle | easy: 1 JSON + 3 lines + 1 test | [Map](#map) |
-| A story line or bark | easy: JSON only | [Story](#story) |
+| A map or battle | easy: 1 JSON + 2 lines in index.ts + its pool + its Spanish name | [Map](#map) |
+| A story line or bark | easy: JSON only (and the Spanish line) | [Story](#story) |
 | Copy (any player words) | easy: one JSON key | [Change a line of text](#copy) |
-| A rule number | easy: one number + tests | [Change a rule number](#ability) |
+| A Spanish line | easy: one key in text.es.json or content.es.json | [Translate](#translate) |
+| Rename a hero | one command | [Rename a hero](#rename-hero) |
+| A rule number | easy: one number (+ docs/rules.md) | [Change a rule number](#ability) |
+| An upgrade's number | easy: one constant in tuning.ts | [Change a rule number](#ability) step 2 |
+| A third-star goal | one line in the map JSON | [Bonus goal](#bonus) |
+| An unlock threshold | one number in unlocks.json | [Unlock threshold](#unlock) |
+| A settings toggle | 4 files, about 15 lines | [Settings toggle](#settings-toggle) |
+| A theme colour (threat red, a token) | one constant | [Theme colour](#colour) |
+| An enemy variant (new numbers, an existing look) | units.json + text + es + where it stands | [Enemy](#enemy), "A variant" |
 | Difficulty numbers | easy: one table row | [Difficulty](#difficulty) |
 | A sound | easy to medium | [Sound](#sound) |
 | An achievement | hub only; **the owner deploys** | [Achievement](#achievement) |
@@ -61,8 +69,10 @@ passed (177/178). The one failure left was the pinned pool list in step 4.
    - Catches: V (shape, sizes, deploy and spawn tiles standable) and `src/content/starts.test.ts`
      (no wright is in danger on deploy).
 2. **[code] `src/content/index.ts`.** Add an `import x from './data/maps/<region>/<id>.json'` and
-   a `{ path: '<region>/<id>.json', data: x }` entry in `rawContent().maps`. Catches: V (the pool
-   says "not a map"). ⟳ registry (a glob import would remove this step).
+   a `{ path: '<region>/<id>.json', data: x }` entry in `rawEnglish().maps`. Catches: T
+   (`src/content/maps-registered.test.ts` names any map file with no entry) and V (the pool says
+   "not a map"). The list stays by hand: the e2e helpers and node scripts load content without
+   Vite's glob import.
 3. **[data] `src/content/data/regions.json`.** Add the id to the region's `mapPool`. A run draws
    `battles` maps from the pool by seed (`rules/run.ts` `regionMaps`). Catches: V (every non-dev
    map must be in a pool or be a boss map: "is in no map pool and is no boss map").
@@ -72,14 +82,18 @@ passed (177/178). The one failure left was the pinned pool list in step 4.
      days' maps: bump the cycle key (`squallwright-daily:v3:cycle:` in
      `src/game/daily/setup.ts` `cycleOrder`). The date seed (`squallwright-daily:v1:` in
      `src/rules/rng.ts`) only needs a bump when the day's other draws change.
-4. **[code] `src/content/regions.test.ts`.** It pins each region's pool list ("gale-cliffs: 1
-   battle … drawn from its pool"). Add the id there, plus one invariant test for the
-   map's idea in the same file. ⟳ testkeys.
+4. **[data] `src/content/data/content.es.json` `maps.<id>`: `{ name, blurb }`** (and `lesson` if
+   the map has one), in Spanish. Catches: T (`translations.test.ts` "translates every word
+   field").
+5. **Optional: [code] `src/content/regions.test.ts`.** The pool check reads the data (every
+   battle map of the region is in its pool), so nothing to update. Add one invariant test for the
+   map's idea there if it has one.
    - The daily cycle key in `src/game/daily/setup.ts` moves with the pool (regions2: v3), and the
      Daily #7 tests (`hint9.test.ts`, `readout.test.ts`) pin their pool to Needles.
    - Balance: `node scripts/kit-stats.ts 80 --battles --houses --bot=strong,casual <id>` for a
      lone-battle 3★ rate (strong ~40–55%), then a full `--houses` run.
-5. Check it: `pnpm exec vitest run src/content`, then open `?scene=maps&map=<id>&hand=1`.
+6. Check it: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/content src/scenes`, then open
+   `?scene=maps&map=<id>&hand=1`.
 
 A **boss map** is the same, with `kind: "boss"` and the region's `bossMap` set to it.
 
@@ -90,8 +104,13 @@ so a new map shows there by itself, locked until a player wins it in a run. Noth
 ## A story line or bark
 
 1. **[data] `src/content/data/story.json`.**
-   - `scenes.<id>.lines[]`: `{ who, text, mood? }`. Each scene has 2–4 lines, each at most 14
-     words.
+   - `scenes.<id>.lines[]`: `{ who, text, mood? }`. Each scene has 2–4 lines (`arrive:`, `lost:`
+     and `next-storm` 3 at most: `story.test.ts`), each at most 14 words and 80 characters.
+   - **Spanish: `content.es.json` `story.scenes.<id>.lines[]` matches by position**, not by
+     text. Add, drop or move the same line there in the same place, or every Spanish line after
+     it shifts onto the wrong speaker. Catches: T (`translations.test.ts` "as many lines as the
+     English" and "translates every word field").
+   - A hero's name in a line is plain text; `scripts/rename-hero.mjs` keeps it in step.
    - `who` is one of `SPEAKERS` in `src/content/story.ts` (the three heroes, narrator, villager,
      drowned, dredger, anchor, choir, engine).
    - `mood` is neutral, happy or worried.
@@ -198,6 +217,16 @@ so). A daily or a replay is not saved partway, so its pause sheet has no Languag
 and reloads. `<html lang>` and
 `<html data-locale>` follow the locale.
 
+**Change one Spanish line.** Edit its key in `text.es.json` (UI words) or `content.es.json`
+(units, abilities, upgrades, regions, maps, story). Keep every `{hole}` the English line has.
+- Catches: T (`translations.test.ts`: the holes match, no unknown key, every word field
+  translated; story scenes the same line count as the English).
+- `src/ui/es23.test.ts`, `src/content/fix24a-copy.test.ts` and `src/ui/fix24a.test.ts` pin a few
+  whole Spanish sentences for their grammar (articles, contractions). Reword one of those and
+  its expected line changes with it; that is the test doing its job.
+- Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/content src/ui` and
+  `node scripts/check-copy.mjs`; look at it with `?lang=es`.
+
 **Add a locale.** Add it to `LOCALES` in `locale.ts`, add both overlay files and the
 `settings.languages.<l>` name. `src/content/translations.test.ts` then fails on unknown keys or a
 hole that differs from English.
@@ -251,8 +280,16 @@ Set `I18N_SHOTS=<dir>` to write the Spanish 390×844 screenshots there.
    `BUMP_DROWNED`, `BUMP_HERO`. Change the number there; copy states them through
    `{rules.shatter}`, `{rules.spawnBlock}`, `{rules.squall}`, `{rules.boltShock}`,
    `{rules.bumpDrowned}`, `{rules.bumpHero}`, `{bolt.longReach}` and `{gust.headwind}`
-   (`tuningRefs` in `content/validate.ts`), so every card follows. A new tunable gets a constant
-   there and a ref in `tuningRefs`.
+   (`tuningRefs` in `content/validate.ts`), so every card follows. The upgrade numbers live there
+   too (change27): `GALE_REACH` (`{gust.galeReach}`, the reach with Gale), `HOARFROST_BITE`
+   (`{rime.hoarfrost}`), `SPLINTER_DAMAGE` (`{rules.splinter}`), `GLACIER_BITE`.
+   - A new tunable: a constant in `tuning.ts` (`rules/types.ts` re-exports the whole file, so no
+     edit there) and a ref in `tuningRefs` if a card states it.
+   - Never type a rule number into card words: `src/content/rule-digits.test.ts` fails on a digit
+     outside a `{hole}` in units, abilities and upgrades (English and Spanish).
+   - Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/content src/rules src/ui`. The one
+     test meant to fail is `index.test.ts` "numbers match docs/rules.md": propose the rules.md
+     line to the PM.
    Still elsewhere in TS, with literal copy to grep: `GLASS_MAX`, `MEND_WIN`, `MEND_CLEAN`,
    `MEND_CORE` (`rules/run.ts`); `BATTLE_TURNS` and the house limits (`content/validate.ts`).
 
@@ -410,6 +447,13 @@ units board and the model tests now read the new kind on their own.
    - `node scripts/kit-stats.ts --houses --bot=strong,casual` before and after;
    - `docs/rules.md` R-11.1 (PM) and the Drowned table in `design.md`.
 
+**A variant** (change27: new numbers and words, an existing look, e.g. "a tougher beetle") skips
+step 4: give it `"looksLike": "<a Drowned id>"` in units.json and it draws with that model (its
+voice pitch defaults to 1). Steps 1–3 as above, plus its Spanish in `content.es.json`
+`units.<id>` (T: "translates every word field"). Catches: T (`render/units/models.test.ts` fails
+on any unit with no model and no `looksLike`: such a unit is invisible on the board); V
+(`looksLike` must name a Drowned with a model of its own).
+
 **A new attack kind** adds these steps, **in this order** (the union turns on the TS checks):
 1. `src/rules/types.ts`: `Intent` and `AttackDef` unions (PM-owned contract: propose it).
 2. `src/content/validate.ts`: `ATTACK_KEYS` (typed by `AttackDef['kind']`, so TS), plus
@@ -441,6 +485,78 @@ units board and the model tests now read the new kind on their own.
 - a speaker and portrait (Story step 2);
 - `BOSSES` in `audio/cues.ts`;
 - `BOSS_THEMES` in `audio/score.ts`.
+
+<a id="rename-hero"></a>
+## Rename a hero
+
+The name is set once, `units.json` `<id>.name`; `registry.ts` `HEROES` reads it, so every card,
+bark and HUD line that names a hero follows. Prose that says the name (story lines, upgrade text,
+map blurbs, in every language) is rewritten by one command:
+
+```
+node scripts/rename-hero.mjs osric Oren --dry   # what would change
+node scripts/rename-hero.mjs osric Oren         # do it: whole words, every word file
+nice -n 5 pnpm exec vitest run --maxWorkers=3
+```
+
+The id (`osric`) never changes: saves and code key off it. Tests read names from `HEROES` (unit)
+or `heroName(id)` (e2e helpers), so none should break; trialled for all three heroes. Look at
+the story and How to play screens if the name is much longer (the i18n22 e2e checks fits).
+Code comments still say the old name; that is harmless.
+
+<a id="bonus"></a>
+## A third-star goal (bonus)
+
+One line in the map JSON: `"bonus": { "kind": "<kind>", "n": <count> }` (`quick` takes
+`"turn"`, `noHurt` takes nothing). The kinds are `BONUS_KINDS` in `src/rules/bonus.ts`:
+multiKill, quick, noHurt, weatherKill, fallKill, bumpKill, crushKill, shatterKill, chainKill,
+feedKill. The words come from text.json by kind, so no copy to write.
+- Catches: V (`checkBonus` in `content/validate.ts`: the count fits, a fall needs a drop on the
+  board, a quick turn is after the last wave and inside the limit).
+- `fallKill` maps are each checked for a usable drop (`src/scenes/fix26a.test.ts`, from data).
+- Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/content src/scenes src/rules`, then
+  play it at `?scene=maps&map=<id>&hand=1`.
+
+<a id="unlock"></a>
+## An unlock threshold
+
+`src/content/data/unlocks.json` `unlocks[].stars` (low first). Records and the toasts read it.
+- Catches: `src/content/unlocks.test.ts` (order, ids).
+- `tests/e2e/unlocks21.spec.ts` seeds stars against these numbers. Its first test, "the seeds fit
+  the thresholds", says which seed a change moved out of step; re-count that seed.
+- Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/content src/game` and
+  `NODE_ENV=development node scripts/e2e-lock.mjs run -- pnpm exec playwright test --workers=2 tests/e2e/unlocks21.spec.ts`.
+
+<a id="settings-toggle"></a>
+## A settings toggle (an on/off row)
+
+1. **[code] `src/game/settings.ts`.** Add the field to `Settings` (optional, `name?: boolean`:
+   older slots lack it), and its name to `SETTING_FLAGS` so the slot guard accepts it. A default
+   other than off goes in `DEFAULT_SETTINGS`. If it changes the page, apply it in
+   `applySettings`. Catches: T (`settings.test.ts` "turns down a wrong type in every field" fails
+   on a field the guard does not check).
+2. **[data] `text.json` `settings.<name>`** (and a `…Note` line if it needs one), and the same keys
+   in `text.es.json`. Catches: T (translations coverage), `node scripts/check-copy.mjs`.
+3. **[code] `src/ui/settings.ts`.** The word in `SETTINGS_WORDS`, then a `switchRow(doc, W.<name>,
+   'set-<name>', () => s.<name> === true, (v) => set({ <name>: v }))` in the list (the haptics
+   row is the pattern; `segmented` for a choice of more than two).
+4. Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/game/settings.test.ts src/ui` and
+   the settings e2e: `NODE_ENV=development node scripts/e2e-lock.mjs run -- pnpm exec playwright test --workers=2 tests/e2e/settings20.spec.ts`.
+   The slot's version stays 1 (an optional field is not a shape change).
+
+<a id="colour"></a>
+## A theme colour
+
+- **The threat red and its dark partner**: `THREAT_STD` in `src/game/a11y/cb.ts` (`mark`,
+  `stripe`), the one place they are written. The HUD tokens, palette, look, floaters, overlays
+  and CSS read it (`${THREAT_STD.mark}` in CSS). The colour-blind set is `THREAT_CB` beside it.
+  Catches: T (`src/game/a11y/threat-source.test.ts` fails on a typed copy elsewhere).
+- **Other HUD colours**: `HUD` in `src/game/hud-tokens.ts` (CSS vars `--sw-*` come from it);
+  `hud-tokens.test.ts` holds contrast at 4.5:1.
+- **Board and scene colours**: `PALETTE` in `src/game/palette.ts` (and `look.ts` for the looks);
+  a hero's colour is `registry.ts` `HEROES.<id>.color`.
+- Verify: `nice -n 5 pnpm exec vitest run --maxWorkers=3 src/game src/ui src/render`, then look
+  at a battle in both colour modes (Settings, Colour-blind).
 
 <a id="region"></a>
 ## A region (before the Bay)

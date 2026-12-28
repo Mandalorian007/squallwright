@@ -20,3 +20,11 @@ export const BOLT_SHOCK = 1;
 export const BUMP_DROWNED = 2;
 /** A bump (R-6.2): what a hero or a boss takes; a hero pushed into a rock only takes a knock. */
 export const BUMP_HERO = 1;
+/** Glacier with the lance (kit17): the unit behind Rime's target takes this (a Drowned) and freezes. */
+export const GLACIER_BITE = 1;
+/** unlocks21, Gale: Gust reaches this much further. */
+export const GALE_REACH = 1;
+/** unlocks21, Hoarfrost: Rime's lance hits the Drowned it freezes for this much more. */
+export const HOARFROST_BITE = 1;
+/** Splinter (R-4.5): what a shatter's shards deal to each Drowned next to it. */
+export const SPLINTER_DAMAGE = 1;

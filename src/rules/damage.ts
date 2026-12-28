@@ -3,7 +3,7 @@
 import { armDive, diveCap, riseCheck, startDive } from './dive';
 import { DIRS, DX, DY } from './geom';
 import { type Ctx, defOf, footprint, hasUpgrade, inBounds, lose, unitAt } from './state';
-import { SHATTER_BONUS } from './tuning';
+import { SHATTER_BONUS, SPLINTER_DAMAGE } from './tuning';
 import type { DamageSource, Unit } from './types';
 
 export { SHATTER_BONUS };
@@ -127,7 +127,7 @@ export function damage(ctx: Ctx, u: Unit, base: number, source: DamageSource): v
         if (v && v !== u && v.side === 'drowned' && !hit.includes(v)) hit.push(v);
       }
     }
-    for (const v of hit) if (s.units.includes(v)) damage(ctx, v, 1, 'shards');
+    for (const v of hit) if (s.units.includes(v)) damage(ctx, v, SPLINTER_DAMAGE, 'shards');
   }
 }
 

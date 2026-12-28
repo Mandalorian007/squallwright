@@ -195,7 +195,7 @@ function thunderFar(seed: number, length: number): SoundSpec {
 }
 
 const lightning = {
-  /** Hesper drawing the bolt down: a rising buzz and gathering sparks. */
+  /** Wren drawing the bolt down: a rising buzz and gathering sparks. */
   'bolt.charge': sfx(
     oneShot([
       tone('sawtooth', 160, swell(0.32, 0.06), {

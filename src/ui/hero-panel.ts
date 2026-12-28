@@ -15,6 +15,7 @@
  * landscape and desktop, and when the phone is too short to give it room.
  */
 import { t } from '../content/copy';
+import { THREAT_STD } from '../game/a11y/cb';
 import { HUD } from '../game/hud-tokens';
 import type { AbilityId, BattleState, GameEvent, Unit, WrightId } from '../rules/types';
 import { wrightFace } from './glyphs';
@@ -130,9 +131,9 @@ const STYLE = `
 .sw-hero-panel[data-chip="Aiming"] .sw-hero-panel__chip { background: var(--sw-bone, #f4ead2); color: #10181c; }
 .sw-hero-panel__line { font-size: 14px; line-height: 1.22; font-weight: 600; color: var(--sw-whitewash, #fff);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.sw-hero-panel[data-tone="danger"] { border-color: #e8323c; }
+.sw-hero-panel[data-tone="danger"] { border-color: ${THREAT_STD.mark}; }
 .sw-hero-panel[data-tone="danger"] .sw-hero-panel__line { color: #fff; font-weight: 800; }
-.sw-hero-panel[data-tone="danger"] .sw-hero-panel__chip { background: #e8323c; color: #fff; }
+.sw-hero-panel[data-tone="danger"] .sw-hero-panel__chip { background: ${THREAT_STD.mark}; color: #fff; }
 .sw-hero-panel[data-mode="idle"] { border-left-color: rgba(244, 234, 210, 0.4); flex-direction: column;
   align-items: stretch; gap: 6px; padding: 6px 10px 7px; }
 .sw-hero-panel__title { font-family: var(--sw-font-display); font-weight: 900; font-size: 16px; line-height: 1;

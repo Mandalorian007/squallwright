@@ -9,6 +9,7 @@
  * and the panels; the shell's `--sw-*` palette (game/palette, world lane) is untouched.
  */
 import { heroCss } from '../content/registry';
+import { THREAT_STD } from '../game/a11y/cb';
 import { HUD_ROOTS, HUD_VARS } from '../game/hud-tokens';
 
 const PL = '.tc-overlay[data-form-factor="phone-landscape"]';
@@ -131,7 +132,7 @@ ${HUD_ROOTS} { ${TOKENS} }
   box-shadow: var(--sc-gold-shadow); }
 .sw-hb.sw-hb--primary:active:not(:disabled) { box-shadow: var(--sc-gold-shadow-down); }
 /* A warning End turn: threat crimson (marks17b), still loud, still one (bone words at 5:1 on its foot). */
-.sw-hb.sw-hb--warn { background: linear-gradient(180deg, #e8323c 0%, #c01f2a 50%, #a3151f 100%); color: var(--sc-text);
+.sw-hb.sw-hb--warn { background: linear-gradient(180deg, ${THREAT_STD.mark} 0%, #c01f2a 50%, ${THREAT_STD.stripe} 100%); color: var(--sc-text);
   border-color: var(--sc-line); text-shadow: 0 2px 0 rgba(6, 15, 18, 0.6);
   box-shadow: inset 0 2px 0 rgba(255, 220, 200, 0.3), 0 4px 0 #5e0b12, 0 4px 0 3px var(--sc-line), 0 0 18px rgba(232, 50, 60, 0.3); }
 .sw-hb:focus-visible, .sw-wcard:focus-visible, .sw-alm:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 2px; }
