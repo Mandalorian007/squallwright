@@ -51,6 +51,12 @@ export interface PeekTarget {
    * the other heroes this hit hurts, and by how much. The chip carries an amber warning for them.
    */
   allies?: { id: UnitId; n: number }[];
+  /**
+   * hero30 (panel23f-a: a chip read "−3" over a hit whose preview said "Kills the raker · battle
+   * won"): this hit wins the battle. Its chip says "Kills" in every act, so the winning move is
+   * never the one the board undersells.
+   */
+  wins?: boolean;
 }
 
 /** chain18: the chip's friendly-fire warning, "Hesper −1" ("Osric −1, Hesper −1"); "" if none. */
@@ -79,10 +85,10 @@ export function chipsNameKills(
  * drop that deals none.
  */
 export function peekLabel(
-  t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'houses' | 'hit'>,
+  t: Pick<PeekTarget, 'kills' | 'dmg' | 'frozen' | 'houses' | 'hit' | 'wins'>,
   kills = true,
 ): string {
-  const base = kills ? baseLabel(t) : damageLabel(t);
+  const base = kills || (t.wins === true && t.kills > 0) ? baseLabel(t) : damageLabel(t);
   return (t.houses ?? 0) > 0 ? copy('battle.peek.chip.hitsHouse', { base }) : base;
 }
 
@@ -189,6 +195,7 @@ export function peekTargets(
       frozen: t.frozen,
       houses: t.houses,
       ...(t.allies ? { allies: t.allies } : {}),
+      ...(ev.some((e) => e.type === 'battleWon') ? { wins: true } : {}),
     };
     if (!on(a.x, a.y)) {
       const f = t.first ? b.units.find((u) => u.id === t.first) : undefined;
@@ -210,6 +217,58 @@ export function peekTargets(
     held.push(chip);
   }
   return held;
+}
+
+/**
+ * hero30 (panel23f-a #3: "Kills" stood beside a beetle a Bolt reaches through water, and a tap on
+ * the beetle's body answered "Bolt only goes straight"): the hit of `unit` that reaches the
+ * Drowned `foe` without being aimed at it, a puddle the Bolt chains from or a hurl that lands on
+ * it. A tap on that Drowned's body means this hit, exactly as a tap on its chip does. Of several,
+ * the one that kills most, then hurts most, and never one that strikes a house when another does
+ * not. With `ability` set (the player is aiming it) only that ability counts.
+ */
+export function aimThrough(
+  state: GameState,
+  legal: readonly Action[],
+  unit: UnitId,
+  ability: AbilityId | null,
+  foe: UnitId,
+  preview: (a: Action) => { events: readonly GameEvent[] },
+): PeekTarget | null {
+  const b = state.battle;
+  const f = b?.units.find((u) => u.id === foe);
+  if (!b || b.phase !== 'player' || !f || f.side !== 'drowned' || f.hp <= 0) return null;
+  let best: PeekTarget | null = null;
+  let bestScore = -1;
+  for (const a of legal) {
+    if (a.type !== 'ability' || a.unit !== unit) continue;
+    if (ability !== null && a.ability !== ability) continue;
+    const ev = preview(a).events;
+    let reaches = false;
+    for (const e of ev) {
+      if (!('unit' in e) || e.unit !== foe) continue;
+      if (e.type === 'death' || e.type === 'eaten' || e.type === 'freeze') reaches = true;
+      else if (e.type === 'damage' && e.amount > 0) reaches = true;
+      if (reaches) break;
+    }
+    if (!reaches) continue;
+    const t = tally(state, ev);
+    const score = ((t.houses ?? 0) > 0 ? 0 : 10000) + t.kills * 100 + (t.hit ?? 0) * 4 + t.frozen;
+    if (score <= bestScore) continue;
+    bestScore = score;
+    best = {
+      x: a.x,
+      y: a.y,
+      ability: a.ability,
+      kills: t.kills,
+      dmg: t.dmg,
+      hit: t.hit,
+      frozen: t.frozen,
+      houses: t.houses,
+      ...(t.allies ? { allies: t.allies } : {}),
+    };
+  }
+  return best;
 }
 
 /** The tiles alone, for the board's marks. */

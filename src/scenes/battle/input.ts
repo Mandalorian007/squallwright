@@ -27,6 +27,7 @@ import {
   unitById,
 } from '../battle-model';
 import { Gestures, type PointerKind } from '../gestures';
+import { aimThrough } from '../peek';
 import type { BattleCore } from './core';
 
 /** A touch screen is present: the help lines say "tap" even before the first touch. */
@@ -69,6 +70,36 @@ export function mountInput(scene: BattleCore): void {
   scene.ownPlay = false;
   scene.tapAfter = null;
   /** The last board tap the battle acted on: where and when (the double-tap guard's anchor). */
+  /**
+   * hero30: the picked hero's hit that reaches the Drowned under `pick` without being aimed at
+   * it (see `aimThrough`); null when the Drowned can be aimed at outright, or nothing reaches it.
+   */
+  function through(pick: Pick | null): { x: number; y: number; ability: string } | null {
+    const unit = scene.sel.unit;
+    const b = scene.state().battle;
+    if (!pick || unit === null || !b) return null;
+    const foe =
+      pick.kind === 'unit'
+        ? b.units.find((u) => u.id === pick.unit)
+        : b.units.find((u) => {
+            const n = u.size ?? 1;
+            return (
+              u.hp > 0 && pick.x >= u.x && pick.x < u.x + n && pick.y >= u.y && pick.y < u.y + n
+            );
+          });
+    if (!foe || foe.side !== 'drowned' || foe.hp <= 0) return null;
+    const legal = scene.legal();
+    const n = foe.size ?? 1;
+    for (const a of legal) {
+      if (a.type !== 'ability' || a.unit !== unit) continue;
+      if (scene.sel.ability !== null && a.ability !== scene.sel.ability) continue;
+      if (a.x >= foe.x && a.x < foe.x + n && a.y >= foe.y && a.y < foe.y + n) return null;
+    }
+    return aimThrough(scene.state(), legal, unit, scene.sel.ability, foe.id, (a) =>
+      scene.controller.preview(a),
+    );
+  }
+
   let lastTap = { px: Number.NaN, py: Number.NaN, t: Number.NEGATIVE_INFINITY };
   /**
    * A tap this soon after, and this close to, the tap before it is the rest of a double tap on the
@@ -148,8 +179,10 @@ export function mountInput(scene: BattleCore): void {
           // truth15 (38z): a tap on a target's chip aims at the target, never walks under it.
           // truth18 (casual 24/91: "No effect" from a chip tap): with the ability picked too, the
           // chip sits beside its target, so the tile under the finger is a neighbour.
+          // hero30 (panel23f-a #3): so is a tap on the body of a Drowned the hit reaches without
+          // being aimed at it (a Bolt through water): it means that hit, not "only goes straight".
           scene.sel.unit !== null && !scene.sel.armed
-            ? (scene.peekChips?.hit(px, py) ?? null)
+            ? (scene.peekChips?.hit(px, py) ?? through(pick))
             : null,
         );
     // Polish5 (critic4 #18): a second tap never fires an ability that would do nothing; it is
