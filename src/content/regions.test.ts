@@ -46,31 +46,12 @@ const REGIONS = {
     boss: 'blowhole',
     bossDef: 'anchor',
     bosses: 1,
-    pool: [
-      'sea-wall',
-      'the-stair',
-      'windbreak',
-      'needles',
-      'the-light',
-      'hook-gully',
-      'the-spit',
-      'the-lip',
-    ],
     deck: { rain: 2, gust: 5, frost: 1 },
   },
   'rime-fens': {
     boss: 'still-pool',
     bossDef: 'singer',
     bosses: 3,
-    pool: [
-      'lantern-mere',
-      'ice-road',
-      'floodmeadow',
-      'reed-maze',
-      'black-ice',
-      'skating-pond',
-      'the-row',
-    ],
     deck: { rain: 2, gust: 2, frost: 4 },
   },
 } as const;
@@ -80,7 +61,10 @@ describe('the new regions (D-013)', () => {
     test(`${id}: 1 battle (D-032) drawn from its pool (regions2), a boss map and a three-card deck`, () => {
       const r = content.regions[id]!;
       expect(r).toMatchObject({ order: 'free', battles: 1, bossMap: want.boss });
-      expect(r.mapPool).toEqual(want.pool);
+      // change27: the pool is every battle map of the region (a new map file joins it).
+      const own = Object.values(content.maps).filter((m) => m.region === id && m.kind === 'battle');
+      expect([...r.mapPool].sort()).toEqual(own.map((m) => m.id).sort());
+      expect(r.mapPool.length).toBeGreaterThanOrEqual(5);
       expect(Object.fromEntries(r.deck.map((d) => [d.kind, d.count]))).toEqual(want.deck);
       for (const mid of r.mapPool) expect(map(mid)).toMatchObject({ region: id, kind: 'battle' });
     });
@@ -101,7 +85,10 @@ describe('the new regions (D-013)', () => {
   });
 
   test('every new map is distinct and phone-sized (D-014: at most 9 Drowned a battle)', () => {
-    const ids = Object.values(REGIONS).flatMap((r) => [...r.pool, r.boss]);
+    const ids = Object.entries(REGIONS).flatMap(([id, r]) => [
+      ...content.regions[id]!.mapPool,
+      r.boss,
+    ]);
     expect(new Set(ids.map((id) => map(id).rows.join('/'))).size).toBe(ids.length);
     for (const id of ids) {
       const s = mapStats(map(id));

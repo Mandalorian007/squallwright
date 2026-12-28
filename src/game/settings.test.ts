@@ -11,6 +11,7 @@ import {
   progressKeys,
   readSettings,
   resetProgress,
+  SETTING_FLAGS,
   SETTINGS_SAVE,
   updateSettings,
 } from './settings';
@@ -23,6 +24,20 @@ afterEach(() => {
   root.style.removeProperty('--tc-text-scale');
   delete root.dataset.swText;
   delete root.dataset.swMotion;
+});
+
+describe('the slot guard (change27)', () => {
+  it('turns down a wrong type in every field, a new one included', () => {
+    const keys = new Set<string>([...Object.keys(DEFAULT_SETTINGS), ...SETTING_FLAGS, 'lang']);
+    const loose = [...keys].filter((k) => isSettings({ ...DEFAULT_SETTINGS, [k]: 42 }));
+    expect(loose, 'check these in isSettings (src/game/settings.ts)').toEqual([]);
+  });
+  it('takes an older slot that lacks a later on/off setting', () => {
+    for (const k of SETTING_FLAGS) {
+      const { [k]: _gone, ...older } = { ...DEFAULT_SETTINGS, [k]: true };
+      expect(isSettings(older), k).toBe(true);
+    }
+  });
 });
 
 describe('settings persistence (settings20)', () => {

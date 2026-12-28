@@ -10,7 +10,7 @@
  */
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { boot, copy, copyPattern, DEV_URL, frames, shot } from './helpers';
+import { boot, copy, copyPattern, DEV_URL, frames, heroName, shot } from './helpers';
 
 type Win = {
   __swHud: {
@@ -112,7 +112,8 @@ for (const [width, height] of VIEWPORTS) {
       await frames(page);
       await inBounds(page, width, height, 'nothing selected');
 
-      for (const name of ['Wren', 'Osric', 'Hesper']) {
+      for (const id of ['wren', 'osric', 'hesper'] as const) {
+        const name = heroName(id);
         await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
         await inBounds(page, width, height, `${name} selected`);
         // Landscape lists the abilities; the portrait dock's ability card is the button (hud13).
@@ -126,7 +127,7 @@ for (const [width, height] of VIEWPORTS) {
           await frames(page);
           await inBounds(page, width, height, `${name} ability ${i + 1} armed`);
         }
-        if (name === 'Osric') await shot(page, `hud3/e2e-${width}x${height}-osric-armed`);
+        if (id === 'osric') await shot(page, `hud3/e2e-${width}x${height}-osric-armed`);
         await page.locator('.sw-abil__cancel').click();
       }
 
@@ -157,7 +158,8 @@ for (const [width, height] of VIEWPORTS) {
       await boot(page, `${DEV_URL}?scene=hud`);
       await page.waitForFunction(() => (window as unknown as Win).__swHud != null);
       await frames(page);
-      for (const name of ['Osric', 'Wren', 'Hesper']) {
+      for (const id of ['osric', 'wren', 'hesper'] as const) {
+        const name = heroName(id);
         await page.locator('.sw-wcard', { hasText: new RegExp(name, 'i') }).click();
         await frames(page);
         const fc = await rectOf(page, '.sw-end__fc');
@@ -166,7 +168,7 @@ for (const [width, height] of VIEWPORTS) {
           expect(c, ctl).not.toBeNull();
           expect(overlaps(fc, c), `forecast over ${ctl} with ${name}`).toBe(false);
         }
-        if (name === 'Osric') await shot(page, `hud4/e2e-${width}x${height}-forecast`);
+        if (id === 'osric') await shot(page, `hud4/e2e-${width}x${height}-forecast`);
         // Nothing cut short: the forecast, the ability words, the weather card's lines.
         expect(
           await clipped(page, '.sw-end__fc, .sw-abtn__text, .sw-alm__short, .sw-alm__name'),

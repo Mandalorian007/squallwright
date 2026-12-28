@@ -5,16 +5,16 @@ import { forcedMove, hurl } from './force';
 import { DIRS, DX, DY, dirTo, leftOf, opposite, rightOf } from './geom';
 import { strike } from './lightning';
 import { type Ctx, canFreeze, defOf, hasUpgrade, inBounds, tileAt, unitAt } from './state';
-import { GROUNDED_REACH, HEADWIND_IMPACT } from './tuning';
+import {
+  GALE_REACH,
+  GLACIER_BITE,
+  GROUNDED_REACH,
+  HEADWIND_IMPACT,
+  HOARFROST_BITE,
+} from './tuning';
 import type { AbilityDef, AbilityId, Content, Coord, Dir, Unit, UpgradeId } from './types';
 
-export { GROUNDED_REACH, HEADWIND_IMPACT };
-/** Glacier with the lance (kit17): the unit behind Rime's target takes this (a Drowned) and freezes. */
-export const GLACIER_BITE = 1;
-/** unlocks21, Gale: Gust reaches this much further. */
-export const GALE_REACH = 1;
-/** unlocks21, Hoarfrost: Rime's lance hits the Drowned it freezes for this much more. */
-export const HOARFROST_BITE = 1;
+export { GALE_REACH, GLACIER_BITE, GROUNDED_REACH, HEADWIND_IMPACT, HOARFROST_BITE };
 
 /**
  * An ability's farthest reach with the squad's upgrades (Long reach on Bolt, Gale on Gust). The

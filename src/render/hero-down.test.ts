@@ -2,12 +2,17 @@
  * ally8: a hero going down is a beat, never a quiet vanish (cold critic P0). The board holds a
  * hit-stop, kicks, and drops "HESPER DOWN" in her colour; reduced motion keeps the words only.
  */
+
 import { describe, expect, it, vi } from 'vitest';
+import { HEROES } from '../content/registry';
 import { WRIGHT_PALETTE } from '../game/palette';
 import type { GameEvent, GameState } from '../rules/types';
 import type { Floaters } from './floaters';
 import { BoardModel, newTileView, newUnitView } from './model';
 import { HERO_DOWN_BEAT, heroDownWord, Playback } from './playback';
+
+/** change27: from the registry, so a rename does not break this file. */
+const HESPER_DOWN = `${HEROES.hesper.name.toUpperCase()} DOWN`;
 
 function board() {
   const m = new BoardModel();
@@ -65,8 +70,8 @@ function run(pb: Playback, max = 4): void {
 
 describe('ally8: the hero-down beat', () => {
   it('names the hero in capitals', () => {
-    expect(heroDownWord('hesper')).toBe('HESPER DOWN');
-    expect(heroDownWord('wren')).toBe('WREN DOWN');
+    expect(heroDownWord('hesper')).toBe(HESPER_DOWN);
+    expect(heroDownWord('wren')).toBe(`${HEROES.wren.name.toUpperCase()} DOWN`);
   });
 
   it('a hero killed on the board pops "HESPER DOWN" in her colour and holds the beat', () => {
@@ -77,7 +82,7 @@ describe('ally8: the hero-down beat', () => {
     // sync10: pops land on the playback clock (at the blow's contact), so play the beat out.
     run(pb);
     const down = pops.filter((p) => p.kind === 'down');
-    expect(down).toEqual([{ kind: 'down', word: 'HESPER DOWN', colour: WRIGHT_PALETTE.hesper }]);
+    expect(down).toEqual([{ kind: 'down', word: HESPER_DOWN, colour: WRIGHT_PALETTE.hesper }]);
     expect(stop).toHaveBeenCalled();
     expect(Math.max(...stop.mock.calls.map((c) => c[0]))).toBeGreaterThanOrEqual(150);
   });
@@ -98,7 +103,7 @@ describe('ally8: the hero-down beat', () => {
     ];
     const len = pb.play(fell, STATE);
     run(pb);
-    expect(pops.some((p) => p.kind === 'down' && p.word === 'HESPER DOWN')).toBe(true);
+    expect(pops.some((p) => p.kind === 'down' && p.word === HESPER_DOWN)).toBe(true);
     expect(len).toBeGreaterThanOrEqual(HERO_DOWN_BEAT);
   });
 
@@ -109,7 +114,7 @@ describe('ally8: the hero-down beat', () => {
     const lenFull = full.pb.play(lethal, STATE);
     const lenCalm = calm.pb.play(lethal, STATE);
     run(calm.pb);
-    expect(calm.pops.some((p) => p.kind === 'down' && p.word === 'HESPER DOWN')).toBe(true);
+    expect(calm.pops.some((p) => p.kind === 'down' && p.word === HESPER_DOWN)).toBe(true);
     expect(lenCalm).toBeGreaterThanOrEqual(HERO_DOWN_BEAT);
     // The full beat carries the hero-down hold on top; the calm one does not.
     expect(lenFull - lenCalm).toBeGreaterThan(0.1);

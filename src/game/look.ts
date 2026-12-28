@@ -12,6 +12,7 @@
  *   css      the HUD token set (--sc-*) and panel restyle (HUD side owned by the HUD lane)
  */
 import { heroMap } from '../content/registry';
+import { THREAT_STD } from './a11y/cb';
 import { HUD_VARS } from './hud-tokens';
 
 export interface SkyPaint {
@@ -96,7 +97,7 @@ const STORMLIT: Look = {
     wall: '#efe3c8',
     roof: '#b8442e',
     stone: '#7e8a8c',
-    threat: '#e8323c',
+    threat: THREAT_STD.mark,
     signal: '#ff4a57',
     gold: '#f7b538',
     ...heroMap((h) => h.color.ui),

@@ -11,6 +11,7 @@
  */
 import { heroMap } from '../content/registry';
 import type { WrightId } from '../rules/types';
+import { THREAT_STD } from './a11y/cb';
 import { withLook } from './look';
 
 const BASE_PALETTE = {
@@ -54,7 +55,7 @@ const BASE_PALETTE = {
   drownedViolet: '#6a4c93',
   /** Friendly marks, threat, reward and safe (UI and overlays). */
   friendly: '#3aa0ff',
-  threat: '#e8323c',
+  threat: THREAT_STD.mark,
   gold: '#ffc83d',
   heal: '#4fd18b',
   /** The navy UI panel and the dark outline on UI and units. */

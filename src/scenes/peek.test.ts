@@ -1,6 +1,8 @@
 // clarity12: on hero select the board marks the Drowned the ability can hit, with the outcome.
+
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../content';
+import { HEROES } from '../content/registry';
 import { createRules } from '../rules';
 import { SITUATIONS, setupOf } from '../rules/situations/fixtures';
 import type { Action, GameState } from '../rules/types';
@@ -89,7 +91,7 @@ describe('peek friendly fire (chain18)', () => {
       expect(t.allies ?? [], `${t.x},${t.y}`).toEqual(lost);
     }
     const shock = peek.find((t) => (t.allies ?? []).length > 0);
-    expect(shock && peekWarn(shock)).toBe('Hesper \u22121');
+    expect(shock && peekWarn(shock)).toBe(`${HEROES.hesper.name} \u22121`);
     expect(peekWarn({})).toBe('');
   });
 });

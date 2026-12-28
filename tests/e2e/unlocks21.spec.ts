@@ -7,6 +7,7 @@
  * Screenshots (git-ignored) go to docs/design/screens/local/unlocks21/.
  */
 import type { Page } from '@playwright/test';
+import UNLOCKS from '../../src/content/data/unlocks.json' with { type: 'json' };
 import { loadContent } from '../../src/content/index';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
@@ -49,6 +50,22 @@ const GO = anyOf(
 const startButton = (page: Page) => page.getByRole('button', { name: copy('title.start') });
 /** "New: Hoarfrost and N more. See Records". */
 const newMany = (more: number) => copy('unlocks.newMany', { name: HOARFROST, more });
+/** The stars each unlock needs, low first (unlocks.json). */
+const AT = UNLOCKS.unlocks.map((u) => u.stars);
+const SEEDED = 5; // 'mill-dam': 3, blowhole: 2
+const AFTER_WIN = SEEDED + 2;
+
+// change27: the seeds below are counted against unlocks.json. A threshold change that moves them
+// out of step fails here, by name, not as a toast that never shows up: re-count the seeds.
+test('the seeds fit the thresholds in unlocks.json', () => {
+  expect(UNLOCKS.unlocks[0]?.id, 'the first unlock is Hoarfrost').toBe('hoarfrost');
+  expect(SEEDED, 'the seed is short of the first unlock').toBeLessThan(AT[0]!);
+  expect(AFTER_WIN, 'a 2-star win crosses the first unlock').toBeGreaterThanOrEqual(AT[0]!);
+  expect(AFTER_WIN, 'and not the second').toBeLessThan(AT[1]!);
+  expect(15, 'the 15-star seed crosses the first two only').toBeGreaterThanOrEqual(AT[1]!);
+  expect(15).toBeLessThan(AT[2]!);
+  expect(48, 'the 48-star seed crosses all of them').toBeGreaterThanOrEqual(AT.at(-1)!);
+});
 
 /** Deploy (if the battle opens on it) until the board is in play. */
 async function toPlay(page: Page): Promise<void> {
@@ -173,10 +190,10 @@ test('crossing a threshold reveals the unlock; Records lists it with progress', 
   await expect(tid(page, 'unlock-hoarfrost')).toHaveAttribute('data-earned', '');
   await expect(tid(page, 'unlock-dusk')).not.toHaveAttribute('data-earned', '');
   await expect(tid(page, 'unlock-dusk')).toContainText(
-    copy('unlocks.progress', { got: 7, need: 15 }),
+    copy('unlocks.progress', { got: AFTER_WIN, need: AT[1]! }),
   );
   await expect(tid(page, 'records-unlocks-progress')).toContainText(
-    copy('unlocks.progress', { got: 7, need: 15 }),
+    copy('unlocks.progress', { got: AFTER_WIN, need: AT[1]! }),
   );
   // No scheme earned yet: no colour row.
   await expect(tid(page, 'scheme-usual')).toHaveCount(0);
@@ -251,7 +268,7 @@ test('an old save with every unlock gets one toast; Gilded on the board', async 
     best[m] = 3; // 48 stars
   await seed(page, best);
   await expect(screen(page, 'title')).toBeAttached();
-  await expect(tid(page, 'unlock-toast')).toHaveText(newMany(4), {
+  await expect(tid(page, 'unlock-toast')).toHaveText(newMany(AT.length - 1), {
     timeout: 10_000,
   });
   await animationsDone(page);

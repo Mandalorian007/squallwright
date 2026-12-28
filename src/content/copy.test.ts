@@ -64,38 +64,48 @@ describe('t', () => {
 
 describe('rule numbers in copy (one number, every card)', () => {
   it('names each ability and unit number as id.field', () => {
-    const refs = ruleRefs(rawContent().abilities, rawContent().units);
-    expect(refs['bolt.damage']).toBe(3);
-    expect(refs['bolt.range']).toBe('1 to 4');
-    expect(refs['wren.hp']).toBe(3);
+    const raw = rawContent() as unknown as {
+      abilities: Record<string, Record<string, number>>;
+      units: Record<string, Record<string, number>>;
+    };
+    const refs = ruleRefs(raw.abilities, raw.units);
+    const bolt = raw.abilities.bolt!;
+    expect(refs['bolt.damage']).toBe(bolt.damage);
+    expect(refs['bolt.range']).toBe(`${bolt.minRange} to ${bolt.maxRange}`);
+    expect(refs['wren.hp']).toBe(raw.units.wren!.hp);
   });
 
   it('changing Bolt damage in the data updates every Bolt string', () => {
     const shipped = loadContent();
     const raw = cloneRaw();
     const bolt = (raw.abilities as Record<string, Record<string, unknown>>).bolt!;
-    expect(bolt.damage).toBe(3);
-    bolt.damage = 7;
+    // change27: from the data, so a Bolt damage change does not break this test.
+    const was = shipped.abilities.bolt.damage;
+    const now = was + 4;
+    expect(bolt.damage).toBe(was);
+    bolt.damage = now;
     const pack = validateContent(raw);
     const b = pack.abilities.bolt;
+    const word = (n: number) => new RegExp(`\\b${n}\\b`);
 
     // The ability's own prose: the rules card, the inspect card, the button line.
-    expect(b.text).toContain('for 7.');
-    expect(b.effect).toContain('for 7,');
-    expect(shipped.abilities.bolt.text).toContain('for 3.');
-    for (const s of [b.text, b.effect, b.action]) expect(s).not.toMatch(/\bfor 3\b|\{/);
+    expect(b.text).toContain(`for ${now}.`);
+    expect(b.effect).toContain(`for ${now},`);
+    expect(shipped.abilities.bolt.text).toContain(`for ${was}.`);
+    for (const s of [b.text, b.effect, b.action])
+      expect(s).not.toMatch(new RegExp(`\\bfor ${was}\\b|\\{`));
 
     // The kit card over the ability button: its numbers come from the same entry.
     const line = kitWords('bolt', { hit: b.damage, min: b.minRange, max: b.maxRange }, null).line;
-    expect(line).toMatch(/\b7\b/);
-    expect(line).not.toMatch(/\b3\b/);
+    expect(line).toMatch(word(now));
+    if (![b.minRange, b.maxRange].includes(was)) expect(line).not.toMatch(word(was));
 
     // Any text.json line that names {bolt.damage} follows too.
     const copy = createCopy(pack.text);
     const all = JSON.stringify(pack.text);
     expect(all).not.toContain('{bolt.');
     expect(copy.t('kit.bolt.line', { range: '1\u20134', damage: b.damage, shock: 1 })).toMatch(
-      /\b7\b/,
+      word(now),
     );
   });
 

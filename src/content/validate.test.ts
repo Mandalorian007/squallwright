@@ -85,6 +85,23 @@ describe('units', () => {
       delete c.u.beetle.armor;
     }, /units\.beetle\.armor: is missing/);
   });
+  test('looksLike names another Drowned with its own model (change27)', () => {
+    expectIssue((c) => {
+      c.u.beetle.looksLike = 'no-such-unit';
+    }, /units\.beetle\.looksLike: must name another Drowned/);
+    expectIssue((c) => {
+      c.u.beetle.looksLike = 'wren';
+    }, /units\.beetle\.looksLike: must name another Drowned/);
+    expectIssue((c) => {
+      c.u.beetle.looksLike = 'spitter';
+      c.u.spitter.looksLike = 'raker';
+    }, /units\.beetle\.looksLike: must name another Drowned/);
+    expect(
+      issuesAfter((c) => {
+        c.u.beetle.looksLike = 'spitter';
+      }),
+    ).toEqual([]);
+  });
   test('id matches its key', () => {
     expectIssue((c) => {
       c.u.beetle.id = 'bettle';
@@ -332,8 +349,8 @@ describe('maps', () => {
   });
   test('starting Drowned are real, regular Drowned on legal tiles', () => {
     expectIssue((c) => {
-      c.m('millrace').units[0].def = 'crab';
-    }, /units\[0\]\.def: "crab" is not a unit/);
+      c.m('millrace').units[0].def = 'no-such-unit';
+    }, /units\[0\]\.def: "no-such-unit" is not a unit/);
     expectIssue((c) => {
       c.m('millrace').units[0].def = 'wren';
     }, /units\[0\]\.def: "wren" is a wright/);

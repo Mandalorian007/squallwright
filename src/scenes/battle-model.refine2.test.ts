@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadContent, setupForMap } from '../content';
 import { t } from '../content/copy';
+import { HEROES } from '../content/registry';
 import { hintPlan } from '../game/controller/assist';
 import { steadyClock } from '../game/controller/test/steady-clock';
 import { createRules, GLASS_MAX } from '../rules';
@@ -132,7 +133,9 @@ describe('costWords (refine3 #8: the hint says what a step costs)', () => {
     expect(costWords({})).toBe('');
     expect(costWords({ cost: [] })).toBe('');
     expect(costWords({ cost: null })).toBe('');
-    expect(costWords({ cost: [{ unit: 'osric', damage: 2 }] })).toBe(` ${now('Osric', 2)}.`);
+    expect(costWords({ cost: [{ unit: 'osric', damage: 2 }] })).toBe(
+      ` ${now(HEROES.osric.name, 2)}.`,
+    );
     expect(
       costWords({
         cost: [
@@ -141,18 +144,20 @@ describe('costWords (refine3 #8: the hint says what a step costs)', () => {
           { unit: 'osric', damage: 3 },
         ],
       }),
-    ).toBe(` ${t('hint.and', { list: now('Wren', 1), last: now('Osric', 3) })}.`);
+    ).toBe(
+      ` ${t('hint.and', { list: now(HEROES.wren.name, 1), last: now(HEROES.osric.name, 3) })}.`,
+    );
   });
 
   it("skip12 (critic11 P1): a cost paid on the Drowned's turn says when and from whom", () => {
     expect(costWords({ cost: [{ unit: 'hesper', damage: 2, next: true, by: 'anchor' }] })).toBe(
-      ` ${t('hint.cost.nextFrom', { who: 'Hesper', n: 2, foe: the(content.units.anchor!.name.replace(/^The /, '')) })}.`,
+      ` ${t('hint.cost.nextFrom', { who: HEROES.hesper.name, n: 2, foe: the(content.units.anchor!.name.replace(/^The /, '')) })}.`,
     );
     expect(costWords({ cost: [{ unit: 'wren', damage: 1, next: true, by: 'beetle' }] })).toBe(
-      ` ${t('hint.cost.nextFrom', { who: 'Wren', n: 1, foe: the(unitShort('beetle')) })}.`,
+      ` ${t('hint.cost.nextFrom', { who: HEROES.wren.name, n: 1, foe: the(unitShort('beetle')) })}.`,
     );
     expect(costWords({ cost: [{ unit: 'osric', damage: 1, next: true }] })).toBe(
-      ` ${t('hint.cost.next', { who: 'Osric', n: 1 })}.`,
+      ` ${t('hint.cost.next', { who: HEROES.osric.name, n: 1 })}.`,
     );
   });
 });

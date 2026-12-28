@@ -18,6 +18,7 @@ import {
   WRIGHT_IDS,
   type WrightId,
 } from '../rules/types';
+import units from './data/units.json' with { type: 'json' };
 
 export { WEATHER_KINDS, WRIGHT_IDS };
 
@@ -26,7 +27,10 @@ export { WEATHER_KINDS, WRIGHT_IDS };
 // ---------------------------------------------------------------------------------------------
 
 export interface HeroEntry {
-  /** The name on every card, bark and story line (pinned to units.json by registry.test.ts). */
+  /**
+   * The name on every card, bark and story line: read from units.json (the one place it is set;
+   * `node scripts/rename-hero.mjs` renames a hero in every word file at once).
+   */
   readonly name: string;
   /** The ability the hero is taught with and the tutorial's `{ability}` word. */
   readonly ability: AbilityId;
@@ -46,23 +50,33 @@ export interface HeroEntry {
   readonly ready?: number;
 }
 
+/**
+ * The unit whose model a unit borrows (change27): units.json `looksLike`, for a new Drowned
+ * variant made from numbers alone ("a tougher beetle"). A unit with no `looksLike` is its own
+ * model. Render's `unitKindOf` reads this, so a variant never draws as nothing.
+ */
+export function looksLike(def: string): string {
+  const u = (units as Record<string, { looksLike?: string }>)[def];
+  return u?.looksLike ?? def;
+}
+
 /** The heroes, in roster, bot and story order (the order of WRIGHT_IDS). */
 export const HEROES = {
   wren: {
-    name: 'Wren',
+    name: units.wren.name,
     ability: 'bolt',
     lesson: 1,
     color: { base: '#ffcf33', ui: '#ffd23f', pale: '#f2d98c' },
     ready: 0.6,
   },
   osric: {
-    name: 'Osric',
+    name: units.osric.name,
     ability: 'gust',
     lesson: 2,
     color: { base: '#38d39f', ui: '#3ee6a8', pale: '#cfeee2' },
   },
   hesper: {
-    name: 'Hesper',
+    name: units.hesper.name,
     ability: 'rime',
     lesson: 3,
     color: { base: '#5ab8ff', ui: '#62c2ff', pale: '#a8e1ff' },

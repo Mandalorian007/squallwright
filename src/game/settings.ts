@@ -68,6 +68,16 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   seenPicker: false,
 });
 
+/**
+ * change27: the on/off settings added after the slot's first version. Absent in an older slot is
+ * fine (readSettings fills the default); anything but a boolean is not. A new toggle: add its
+ * field to Settings (optional), its default (if not off) and its name here.
+ */
+export const SETTING_FLAGS = [
+  'seenPicker',
+  'colourBlind',
+] as const satisfies readonly (keyof Settings)[];
+
 const MOTIONS: readonly MotionChoice[] = ['auto', 'reduce', 'full'];
 const SIZES: readonly TextSize[] = ['normal', 'large', 'larger'];
 
@@ -80,9 +90,8 @@ export function isSettings(v: unknown): v is Settings {
     typeof s.haptics === 'boolean' &&
     // difficulty20 added this field without a version bump: absent is fine (readSettings fills it).
     (s.difficulty === undefined || isDifficulty(s.difficulty)) &&
-    (s.seenPicker === undefined || typeof s.seenPicker === 'boolean') &&
     (s.lang === undefined || isPlayerLocale(s.lang)) &&
-    (s.colourBlind === undefined || typeof s.colourBlind === 'boolean')
+    SETTING_FLAGS.every((k) => s[k] === undefined || typeof s[k] === 'boolean')
   );
 }
 

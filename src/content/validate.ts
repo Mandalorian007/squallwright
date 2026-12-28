@@ -7,10 +7,13 @@ import {
   BOLT_SHOCK,
   BUMP_DROWNED,
   BUMP_HERO,
+  GALE_REACH,
   GROUNDED_REACH,
   HEADWIND_IMPACT,
+  HOARFROST_BITE,
   SHATTER_BONUS,
   SPAWN_BLOCK_DAMAGE,
+  SPLINTER_DAMAGE,
   SQUALL_DAMAGE,
 } from '../rules/types';
 import { fillRuleNumbers, holes, ruleRefs, ruleVars } from './template';
@@ -209,6 +212,13 @@ export function validateContent(source: RawContent, opts: { locale?: string } = 
   // --- units ---------------------------------------------------------------------------------
   const units = c.obj(raw.units, 'units') ?? {};
   for (const [id, v] of Object.entries(units)) checkUnit(c, id, v);
+  for (const [id, v] of Object.entries(units)) {
+    const like = (v as Obj | undefined)?.looksLike;
+    if (like === undefined) continue;
+    const to = typeof like === 'string' ? (units[like] as Obj | undefined) : undefined;
+    if (to?.side !== 'drowned' || to.looksLike !== undefined || (v as Obj).side !== 'drowned')
+      c.fail(`units.${id}.looksLike`, 'must name another Drowned that has its own model');
+  }
   for (const w of WRIGHT_IDS) {
     const u = units[w] as Obj | undefined;
     if (!u) c.fail(`units.${w}`, 'is missing (every wright needs a unit)');
@@ -532,8 +542,11 @@ export function tuningRefs(raw: Pick<RawContent, 'abilities'>): Record<string, n
     'rules.boltShock': BOLT_SHOCK,
     'rules.bumpDrowned': BUMP_DROWNED,
     'rules.bumpHero': BUMP_HERO,
+    'rules.splinter': SPLINTER_DAMAGE,
     'bolt.longReach': num(ab.bolt?.maxRange) + GROUNDED_REACH,
     'gust.headwind': num(ab.gust?.damage) + HEADWIND_IMPACT,
+    'gust.galeReach': num(ab.gust?.maxRange) + GALE_REACH,
+    'rime.hoarfrost': num(ab.rime?.damage) + HOARFROST_BITE,
   };
 }
 
@@ -798,7 +811,8 @@ function checkUnit(c: Check, id: string, v: unknown): void {
   if (!u) return;
   // `conductive` (bosses lane, R-12.x proposal) and `dive` (bosses14): optional.
   // `exploit` (bossfeel15): optional, a boss only.
-  c.keys(u, p, UNIT_KEYS, ['conductive', 'dive', 'exploit']);
+  // `looksLike` (change27): optional, another Drowned whose model this one borrows.
+  c.keys(u, p, UNIT_KEYS, ['conductive', 'dive', 'exploit', 'looksLike']);
   if (u.exploit !== undefined) {
     c.oneOf(u.exploit, `${p}.exploit`, ['mire', 'chainFreeze'] as const);
     if (u.boss !== true) c.fail(`${p}.exploit`, 'only a boss has an exploit');

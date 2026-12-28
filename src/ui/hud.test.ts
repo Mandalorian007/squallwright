@@ -390,7 +390,7 @@ describe('HUD', () => {
     hud.setCommand({ canMove: true, usable: ['bolt'], confirm: null });
     const bolt = byText('Bolt') as HTMLButtonElement;
     const confirm = q<HTMLButtonElement>('button.sw-abil__confirm');
-    expect(q('.sw-abil__who')?.textContent).toBe('Wren: move or act');
+    expect(q('.sw-abil__who')?.textContent).toBe(`${HEROES.wren.name}: move or act`);
     expect(bolt.hasAttribute('data-aiming')).toBe(false);
     expect(confirm?.hidden).toBe(true);
     // Move is a labelled choice beside the abilities, chosen by default; Cancel is always there.
@@ -401,8 +401,8 @@ describe('HUD', () => {
     hud.setSelection({ unit: 'wren', ability: 'bolt' });
     expect(bolt.hasAttribute('data-aiming')).toBe(true);
     // Armed, the button is the ability's panel (input3): numbers, effect, what to tap.
-    expect(q('.sw-abil__who')?.textContent).toBe('Wren: aiming Bolt');
-    expect(bolt.textContent).toMatch(/Hits 3 · range 1–4/);
+    expect(q('.sw-abil__who')?.textContent).toBe(`${HEROES.wren.name}: aiming Bolt`);
+    expect(bolt.textContent).toMatch(`Hits ${loadContent().abilities.bolt.damage} · range 1–4`);
     expect(bolt.textContent).toMatch(/Zap in a straight line/);
     expect(bolt.textContent).toMatch(copyPattern('hud.abil.markedTile'));
     expect(move?.getAttribute('aria-pressed')).toBe('false');
@@ -435,7 +435,7 @@ describe('HUD', () => {
       new MouseEvent('click', { clientX: 0, clientY: 0, bubbles: true }),
     );
     expect(extras.map((e) => e.kind)).toEqual(['move']);
-    expect(q('.sw-abil__who')?.textContent).toBe('Wren: can act');
+    expect(q('.sw-abil__who')?.textContent).toBe(`${HEROES.wren.name}: can act`);
   });
 
   it('a waiting target turns the armed ability into the outcome, in words (input3)', () => {
@@ -476,7 +476,7 @@ describe('HUD', () => {
       );
     };
     // Nobody picked: the first wright.
-    expect(next()).toMatch(/^Wren/);
+    expect(next()).toMatch(new RegExp(`^${escapeRe(HEROES.wren.name)}`));
     // A wright with something left in hand: no pointer.
     hud.setSelection({ unit: 'wren', ability: null });
     expect(next()).toBeNull();
@@ -485,7 +485,7 @@ describe('HUD', () => {
     if (!b) throw new Error('no battle');
     const acted = b.units.map((u) => (u.id === 'wren' ? { ...u, acted: true } : u));
     hud.sync({ ...state, battle: { ...b, units: acted } });
-    expect(next()).toMatch(/^Osric/);
+    expect(next()).toMatch(new RegExp(`^${escapeRe(HEROES.osric.name)}`));
     // Everyone spent: nothing to point at.
     const done = b.units.map((u) => (u.side === 'wright' ? { ...u, acted: true } : u));
     hud.sync({ ...state, battle: { ...b, units: done } });
@@ -1187,8 +1187,9 @@ describe('live ability numbers (refine3 #8: Long reach)', () => {
     expect(liveRange('bolt', none)).toEqual({ min: 1, max: 4 });
     expect(liveRange('bolt', long)).toEqual({ min: 1, max: 6 });
     expect(liveRange('rime', long)).toEqual(liveRange('rime', none));
-    expect(abilityStat('bolt', long)).toBe('Hits 3 · range 1–6');
-    expect(abilityStat('bolt')).toBe('Hits 3 · range 1–4');
+    const hit = loadContent().abilities.bolt.damage; // change27: from the data
+    expect(abilityStat('bolt', long)).toBe(`Hits ${hit} · range 1–6`);
+    expect(abilityStat('bolt')).toBe(`Hits ${hit} · range 1–4`);
     expect(liveAbilityWords('bolt', 'Zaps a tile 1 to 4 away', long)).toBe(
       'Zaps a tile 1 to 6 away',
     );

@@ -122,10 +122,9 @@ describe('fix26a: every edge-drop map has a drop a hero can plan', () => {
   const stand = new Set(['ground', 'wet', 'water', 'ice']);
   const drops = Object.values(content.maps).filter((m) => m.bonus?.kind === 'fallKill');
 
-  it('the drop maps are the ones we know (a new one gets checked here too)', () => {
-    expect(drops.map((m) => m.id).sort()).toEqual(
-      ['blowhole', 'ice-road', 'sluice', 'the-cut', 'the-spit'].sort(),
-    );
+  // change27: every fallKill map is checked below; no fixed list to keep in step.
+  it('there are drop maps to check', () => {
+    expect(drops.length).toBeGreaterThan(0);
   });
 
   it.each(drops.map((m) => [m.id]))(
