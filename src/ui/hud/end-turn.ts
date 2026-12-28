@@ -272,7 +272,12 @@ export function mountEndTurn(hud: HudCore): void {
       // End turn is the loud button only once every wright has acted (or in deploy, as Begin):
       // until then the wrights' cards are where the eye should go.
       // calm16: on the calm turn Ready is the call to action from the start.
+      // tidy36: "acted" means what the Hint and the confirm mean (`usefulHero`): a hero who can
+      // still act but has nothing useful left does not keep End turn quiet. When the Hint says
+      // nobody has anything useful left, End turn is the loud, ready button. No verdict (Tempest,
+      // no reader): the count, as before. Read only while someone can still act (cached per state).
       const idle = calm ? 0 : hud.idleWrights();
+      const quiet = idle > 0 && usefulNow() !== null;
       // hint9 (critic8 P0): a hero the turn would take turns End turn threat red, so the warning
       // is never only words in a corner.
       const doom = !!fcNow?.alert && hud.playing();
@@ -281,12 +286,12 @@ export function mountEndTurn(hud: HudCore): void {
         'class',
         doom
           ? 'sw-hb sw-hb--warn sw-end__btn'
-          : idle > 0
+          : quiet
             ? 'sw-hb sw-end__btn'
             : 'sw-hb sw-hb--primary sw-end__btn',
       );
 
-      flag(hud.endBtn, 'idle', idle > 0);
+      flag(hud.endBtn, 'idle', quiet);
       disable(hud.endBtn, !hud.canEnd());
     }
     show(endSep, (endSub.textContent ?? '') !== '');

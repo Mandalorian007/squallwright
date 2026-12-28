@@ -68,6 +68,14 @@ const CSS = `
   /* One line here, clear of the badge on its own: the words stay centred. */
   .sw-title__pair > .sw-btn.sw-title__daily--streak { padding-top: 4px; padding-bottom: 4px; }
 }
+/* tidy36 (667x375 and 844x390, Spanish, Larger, a streak): "✓ REPETIR BORRASCA #13" on its one
+   line was 9 px wider than its half of the row and ran past the border. On a short landscape
+   phone the pair's labels keep closer letters and a slimmer inner margin, with room left for a
+   three-digit squall number. */
+@media (orientation: landscape) and (max-height: 460px) {
+  .sw-title__pair > .sw-btn { padding-left: 4px; padding-right: 4px; letter-spacing: 0.01em; }
+  .sw-title__pair .sw-title__tick { margin-right: 0.25em; }
+}
 /* Today's squall already played: still there to replay, but quieter, with a tick. */
 .sw-btn.sw-title__daily--done { color: rgba(221, 210, 179, 0.78); border-style: dashed; }
 .sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }

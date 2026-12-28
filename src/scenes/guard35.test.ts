@@ -253,6 +253,31 @@ describe('guard35: End turn’s confirm follows the Hint', () => {
     expect(end.textContent).toContain(t('hud.end.ask'));
   }, 300_000);
 
+  // tidy36: End turn's loud or quiet look reads the same rule (`usefulHero`), not the count.
+  const loud = (b: HTMLButtonElement) => b.classList.contains('sw-hb--primary');
+  it('Hint says nothing useful is left: End turn looks ready (loud), though heroes are free', () => {
+    const { idle, idlePlan } = sample();
+    const end = mount(idle);
+    hud.setUseful?.(() => undefined);
+    hud.sync(idle);
+    // No verdict: free heroes keep it quiet, as before.
+    expect(loud(end)).toBe(false);
+    expect(end.hasAttribute('data-idle')).toBe(true);
+    hud.setUseful?.(() => usefulHero(idlePlan));
+    hud.sync({ ...idle });
+    expect(loud(end), end.className).toBe(true);
+    expect(end.hasAttribute('data-idle')).toBe(false);
+  }, 300_000);
+
+  it('a hero the Hint would point at: End turn stays quiet', () => {
+    const { step, stepPlan } = sample();
+    const end = mount(step);
+    hud.setUseful?.(() => usefulHero(stepPlan));
+    hud.sync({ ...step });
+    expect(loud(end), end.className).toBe(false);
+    expect(end.hasAttribute('data-idle')).toBe(true);
+  }, 300_000);
+
   it('the ★ live line: one at most, gone when the battle is won or the HUD goes', () => {
     const s = BOARDS[1]!;
     mount(s);
