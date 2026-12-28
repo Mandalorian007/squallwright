@@ -727,3 +727,10 @@ The rollout has three gates:
 - **Larger text:** at Larger, read chrome has a 15 px floor; buttons, badges and the es portrait weather card stay capped; uncapped text goes to the full 130%.
 - **Battles:** the list keeps content order (run order is a per-seed shuffle). Rows name their missing goals; missed bonuses show as ☆ "Missed".
 - **Daily:** the intro card names the heroes and weathers.
+
+## D-090 · Honest hero plates, clear board tags, 44 px bonus pill (2026-12-27; fix26c, fix26d, integration)
+- **Plates:** hero plate risk comes from forecastTurn, with the telegraph sum as fallback, so a Rime-shielded hero shows no hit it won't take. Battle 3 hides the HP plate that overlapped.
+- **Tags:** "Kills" tags avoid houses and each other. Edge floor labels keep at least 85% size, then slide inward.
+- **Landscape:** the stars in reach sit left of the turn box, under the bonus pill.
+- **Replay:** a won replay shows "★ x/y to unlock …".
+- **Pill:** the bonus pill is a button with a 44 px tap area (a transparent, unpainted border). A missed pill wraps on desktop and reads "☆ Missed" in portrait; at ≤380 px it is trimmed so the weather chip fits.
