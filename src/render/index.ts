@@ -33,7 +33,7 @@ import { Drawer } from './draw';
 import { Floaters } from './floaters';
 import { EDGE_X, fitFrame, PITCH_MAX, SKIRT } from './frame';
 import { HealthPips } from './health';
-import { HintPin } from './hint-pin';
+import { HintPin, PIN_H, PIN_W } from './hint-pin';
 import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
@@ -458,6 +458,9 @@ export function createRender(ctx: SwCtx): BoardView {
   const pinAt = { px: 0, py: 0 };
   /** The tile the pin points at while it shows (a tap on the pin is a tap on it). */
   let pinTile: { x: number; y: number } | null = null;
+  /** hint32: the hinted tile's four corners on screen (x, y pairs), and the pin-and-tile box. */
+  const hintQuad = new Float64Array(8);
+  const hintBox = { x: 0, y: 0, w: 0, h: 0 };
   /**
    * polish31 (panel23g-a/b: upright and in landscape the tip sat over a head or 50 px above its
    * tile, and a tap at the tip landed a tile off): the pin's tip touches the centre of the hinted
@@ -473,9 +476,59 @@ export function createRender(ctx: SwCtx): BoardView {
       pinTile = null;
       return;
     }
-    cam.toScreen(space.wx(end.x), standOf(t.kind), space.wz(end.y), pinAt);
+    const top = standOf(t.kind);
+    // hint32: the tile's own diamond on screen (its top face), and the box that holds it and
+    // the pin: what a tap must reach, and what plates and chips keep off.
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < 4; i++) {
+      // Round the tile in order: (+,+), (+,−), (−,−), (−,+).
+      const dx = i < 2 ? 0.5 : -0.5;
+      const dz = i === 0 || i === 3 ? 0.5 : -0.5;
+      cam.toScreen(space.wx(end.x) + dx, top, space.wz(end.y) + dz, pinAt);
+      hintQuad[i * 2] = pinAt.px;
+      hintQuad[i * 2 + 1] = pinAt.py;
+      x0 = Math.min(x0, pinAt.px);
+      x1 = Math.max(x1, pinAt.px);
+      y0 = Math.min(y0, pinAt.py);
+      y1 = Math.max(y1, pinAt.py);
+    }
+    cam.toScreen(space.wx(end.x), top, space.wz(end.y), pinAt);
     hintPin.show(pinAt.px, pinAt.py);
     pinTile = { x: end.x, y: end.y };
+    x0 = Math.min(x0, pinAt.px - PIN_W / 2);
+    x1 = Math.max(x1, pinAt.px + PIN_W / 2);
+    y0 = Math.min(y0, pinAt.py - PIN_H - 5);
+    hintBox.x = x0;
+    hintBox.y = y0;
+    hintBox.w = x1 - x0;
+    hintBox.h = y1 - y0;
+  };
+  /**
+   * hint32 (panel23h-a #4: on the crowded boss board ten taps under the pin aimed the beetle
+   * beside it; only the tile's far corner moved the hero): is screen (px, py) on the Hint's pin
+   * or inside its tile's diamond? A tap there means the hinted tile, whatever body, plate or
+   * chip lies over it.
+   */
+  const onHint = (px: number, py: number): boolean => {
+    if (!pinTile) return false;
+    if (hintPin.hits(px, py)) return true;
+    // Inside a convex quad: the same side of all four edges.
+    let sign = 0;
+    for (let i = 0; i < 4; i++) {
+      const ax = hintQuad[i * 2]!;
+      const ay = hintQuad[i * 2 + 1]!;
+      const bx = hintQuad[((i + 1) % 4) * 2]!;
+      const by = hintQuad[((i + 1) % 4) * 2 + 1]!;
+      const cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+      if (cross === 0) continue;
+      const sg = cross > 0 ? 1 : -1;
+      if (sign === 0) sign = sg;
+      else if (sg !== sign) return false;
+    }
+    return true;
   };
 
   // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
@@ -700,7 +753,8 @@ export function createRender(ctx: SwCtx): BoardView {
     if (model.w === 0) return null;
     fitCamera();
     // polish31: a tap on the Hint's pin is a tap on the tile it points at.
-    if (pinTile && hintPin.hits(px, py) && model.tile(pinTile.x, pinTile.y)) {
+    // hint32: so is a tap inside that tile's diamond, even under a body standing in front.
+    if (pinTile && onHint(px, py) && model.tile(pinTile.x, pinTile.y)) {
       return asPick(pinTile.x, pinTile.y);
     }
     if (!cam.rayAt(px, py)) return null;
@@ -1288,9 +1342,11 @@ export function createRender(ctx: SwCtx): BoardView {
         health.diamonds = diamondBoxes();
         const bodies = bodyBoxes();
         health.bodies = bodies;
+        placeHintPin(see >= 0.5);
+        health.yieldTo = pinTile ? hintBox : null;
+        health.yieldTile = pinTile;
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
-        placeHintPin(see >= 0.5);
         boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5, bodies);
       }
       drawer.frame = null;
@@ -1343,6 +1399,14 @@ export function createRender(ctx: SwCtx): BoardView {
           if (u.side === 'wright' && !ready.includes(u.id)) next.add(u.id);
       }
       spent = next;
+    },
+
+    hintHit(px, py): boolean {
+      return onHint(px, py);
+    },
+
+    hintRect() {
+      return pinTile ? hintBox : null;
     },
 
     showHint(h): void {

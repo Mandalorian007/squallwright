@@ -4,6 +4,7 @@
 export {
   fallbackSuggest,
   type HintPlan,
+  hintOutlook,
   hintPlan,
   housesAtRisk,
   restartTurn,

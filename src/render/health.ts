@@ -156,6 +156,7 @@ const CSS = `
   gap: ${PIP_GAP}px; padding: ${PAD}px; border: ${BORDER}px solid ${PALETTE.outline}; border-radius: 3px;
   background: ${PALETTE.outline}d9; will-change: transform; }
 .sw-hp[hidden] { display: none; }
+.sw-hp[data-yield] { opacity: 0.3; }
 .sw-hp[data-dense] { grid-template-columns: repeat(var(--n, 8), ${DENSE_W}px); }
 .sw-hp i { display: block; height: ${PIP_H}px; box-sizing: border-box; border: 1px solid ${BONE};
   border-radius: 1px; background: ${BONE}; }
@@ -263,6 +264,10 @@ interface Plate {
   kill: boolean;
   armor: boolean;
   shown: boolean;
+  /** hint32: faint, over the Hint's tile. */
+  faint: boolean;
+  /** hint32: its unit stands on the Hint's tile. */
+  own: boolean;
   /** Where the plate sits now (its bottom centre), CSS px. */
   px: number;
   py: number;
@@ -436,6 +441,13 @@ export class HealthPips {
    */
   threatDmg: ReadonlyMap<UnitId, number> | null = null;
   targetTiles: readonly { x: number; y: number }[] | null = null;
+  /**
+   * hint32 (panel23h-a #4: Wren's pips lay over the tile the Hint pointed at): the box of the
+   * Hint's pin and tile. A plate over it goes faint, so the tile under it can be seen and found.
+   */
+  yieldTo: { x: number; y: number; w: number; h: number } | null = null;
+  /** The Hint's tile: the plate of a unit standing on it does not go faint. */
+  yieldTile: { x: number; y: number } | null = null;
   /** Screen centres (x, y pairs) of this frame's threat diamonds: a plate under one drops its tag. */
   diamonds: readonly number[] | null = null;
 
@@ -576,6 +588,9 @@ export class HealthPips {
         this.plates.push(p);
       }
       n++;
+      // hint32: the unit the Hint points at keeps its own plate whole.
+      const yt = this.yieldTile;
+      p.own = !!yt && yt.x >= u.x && yt.x < u.x + u.size && yt.y >= u.y && yt.y < u.y + u.size;
       const l = this.loss.get(u.id) ?? NO_LOSS;
       let show = !tuck && u.alpha > 0.5;
       // Refine3 #5 (critic2: five overlays on one unit): pips only on the picked unit, a unit
@@ -652,6 +667,19 @@ export class HealthPips {
           p.cx = cx;
           p.el.style.setProperty('--cx', `${cx}px`);
         }
+      }
+      const y = this.yieldTo;
+      const faint =
+        show &&
+        !!y &&
+        !p.own &&
+        p.x + p.w / 2 > y.x &&
+        p.x - p.w / 2 < y.x + y.w &&
+        p.y > y.y &&
+        p.y - p.h < y.y + y.h;
+      if (faint !== p.faint) {
+        p.faint = faint;
+        p.el.toggleAttribute('data-yield', faint);
       }
       if (show !== p.shown) {
         p.shown = show;
@@ -768,6 +796,8 @@ export class HealthPips {
       kill: false,
       armor: false,
       shown: false,
+      faint: false,
+      own: false,
       px: Number.NaN,
       py: Number.NaN,
       cx: Number.NaN,

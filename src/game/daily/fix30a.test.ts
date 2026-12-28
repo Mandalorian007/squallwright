@@ -51,16 +51,20 @@ function playByHint(date: string, seen?: HintPlan[]): GameState {
 }
 
 describe('fix30a: the daily Hint earns the bonus', () => {
-  it('squall #7 (the-spit, chasm drops): following the Hint wins with the bonus ★', () => {
+  // hint32: the calm turn's "close in" now heads for the spawn marks (it took whichever legal
+  // move came last, and on B2 Sluice that walked Wren to a far corner and cost a house). From
+  // there the-spit is won a turn sooner, before two beetles can be dropped; over the 45 dailies
+  // from 12-21 the change earns 25 stars where it earned 20. Where the star is out of reach,
+  // the first Hint tap now says so (hint32.test.ts).
+  it('squall #7 (the-spit, chasm drops): following the Hint wins with no house hit', () => {
     expect(dailySetup(content, '2026-12-21').mapId).toBe('the-spit');
     const s = playByHint('2026-12-21');
     expect(s.battle?.phase).toBe('won');
     expect(s.battle?.stats.housesHit).toBe(0);
-    expect(bonusChip(s.battle!)).toBe('done');
   });
 
-  it('the dailies where the Hint already earned the bonus still do', () => {
-    for (const date of ['2026-12-22', '2026-12-23', '2026-12-26', '2026-12-29']) {
+  it('dailies where the Hint earns the bonus', () => {
+    for (const date of ['2026-12-23', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-29']) {
       const s = playByHint(date);
       expect(s.battle?.phase, date).toBe('won');
       expect(bonusChip(s.battle!), date).toBe('done');
