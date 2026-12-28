@@ -33,11 +33,12 @@ import { Drawer } from './draw';
 import { Floaters } from './floaters';
 import { EDGE_X, fitFrame, PITCH_MAX, SKIRT } from './frame';
 import { HealthPips } from './health';
+import { HintPin } from './hint-pin';
 import { type ImpactTarget, impact } from './impact';
 import { DIR_X, DIR_Y } from './intents';
 import { BoardSpace, LAND_Y, SEA_Y, solidTop, standOf, topOf } from './layout';
 import { BoardModel, type UnitView } from './model';
-import { nudgeX, nudgeZ, stepNudges } from './nudge';
+import { crowdScale, nudgeX, nudgeZ, stepNudges } from './nudge';
 import { Occlusion, previewTouched, UNIT_FADE_ALPHA, type UnitBox } from './occlusion';
 import { MARK_LAYER, Overlays } from './overlays';
 import { BoardBadges } from './overlays-dom';
@@ -451,6 +452,31 @@ export function createRender(ctx: SwCtx): BoardView {
     return true;
   });
   health.quiet = true;
+
+  // hero30: the Hint's end tile wears a pin over the plates and tags (hint-pin.ts).
+  const hintPin = new HintPin(ctx.ui.layers.layout);
+  const pinAt = { px: 0, py: 0 };
+  /** The pin stands over the see-through hero a hinted move shows, or over the target's head. */
+  const placeHintPin = (hide: boolean): void => {
+    const h = overlays.hint;
+    const end = h ? (h.move ?? h.target) : null;
+    const t = end ? model.tile(end.x, end.y) : null;
+    const who = h ? model.unitById(h.unit) : null;
+    if (hide || !h || !end || !t || !who || who.gone) {
+      hintPin.hide();
+      return;
+    }
+    let top = topOf(t.kind) + 0.2;
+    if (h.move) top = standOf(t.kind) + 1.05;
+    else {
+      for (const u of model.units) {
+        if (u.gone || Math.round(u.x) !== end.x || Math.round(u.y) !== end.y) continue;
+        if (unitBox(u, headBox)) top = headBox.y1 + 0.08;
+      }
+    }
+    cam.toScreen(space.wx(end.x), top, space.wz(end.y), pinAt);
+    hintPin.show(pinAt.px, pinAt.py);
+  };
 
   // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
   const juice = new Floaters(ctx.ui.layers.layout, (x, y, h, out) => {
@@ -910,9 +936,15 @@ export function createRender(ctx: SwCtx): BoardView {
   /** The model kind each unit id holds. */
   const modelIds = new Map<string, ModelKind>();
 
+  /** hero30: a house, a rock or a hill stands on this tile (a unit beside it steps aside). */
+  const propAt = (x: number, y: number): boolean => {
+    const k = model.tile(x, y)?.kind;
+    return k === 'house' || k === 'rock' || k === 'mountain';
+  };
+
   /** Per frame: place every model where playback has its view, pose it, light it. */
   const driveUnits = (dt: number): void => {
-    stepNudges(model.units, dt);
+    stepNudges(model.units, dt, propAt);
     for (let i = 0; i < model.units.length; i++) {
       const u = model.units[i]!;
       if (!units.has(u.id)) continue;
@@ -938,7 +970,7 @@ export function createRender(ctx: SwCtx): BoardView {
         u.facing + u.spin + Math.PI / 2,
       );
       // death7: a dying unit's whirl, tumble and slump (feel7 C1); 0/1 otherwise.
-      units.deathPose(u.id, u.tumble, u.squat, u.pitch, u.scale);
+      units.deathPose(u.id, u.tumble, u.squat, u.pitch, u.scale * crowdScale(u));
       // fall9: no x-ray for a unit below the board's top (going down a chasm, sinking): its
       // silhouette drew through the board as a flat smear (critic8 P1).
       units.setXray(u.id, u.lift > -0.15);
@@ -1254,6 +1286,7 @@ export function createRender(ctx: SwCtx): BoardView {
         health.bodies = bodies;
         health.frame(model.units, plateRect, see >= 0.5);
         juice.frame();
+        placeHintPin(see >= 0.5);
         boardBadges.frame(overlays.badgesOut, badgeProject, see < 0.5, bodies);
       }
       drawer.frame = null;
@@ -1369,6 +1402,7 @@ export function createRender(ctx: SwCtx): BoardView {
       offResize();
       offMotion();
       health.dispose();
+      hintPin.dispose();
       juice.dispose();
       if (impact.isBound(impactTarget)) impact.bind(null);
       boardBadges.dispose();

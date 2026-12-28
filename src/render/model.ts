@@ -72,6 +72,8 @@ export interface UnitView {
   shown: UnitPose;
   /** fix29b: a step aside, world units along the screen's across axis (nudge.ts). */
   nudge: number;
+  /** hero30: 0 alone … 1 with a neighbour; the unit draws a little smaller in company. */
+  crowd: number;
 }
 
 export function newTileView(): TileView {
@@ -109,6 +111,7 @@ export function newUnitView(id: UnitId): UnitView {
     marching: false,
     shown: 'idle',
     nudge: 0,
+    crowd: 0,
     seed: ((h >>> 0) % 1000) / 1000,
   };
 }

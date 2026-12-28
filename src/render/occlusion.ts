@@ -40,6 +40,13 @@ const COVER = 0.22;
  * Drowned behind a wright's robe reads as part of her.
  */
 const COVER_UNIT = 0.1;
+/**
+ * hero30 (panel23f-a P4: "Hesper's sprite is… half hidden" at the landscape B3 start): what an
+ * idle wright in front must cover of the wright behind before she ghosts. At a low camera a hero
+ * two tiles nearer clips the feet of the one behind; ghosting her for that sliver made her the
+ * unreadable one. Only a real stack (about a third hidden) fades the front hero now.
+ */
+const COVER_IDLE = 0.3;
 /** Screen-u distance under which two wrights stand in one column (a column is √½ across). */
 const SAME_COLUMN = Math.SQRT1_2 / 2;
 /** How far a faded occluder goes: terrain "see" amount, and a model's alpha. */
@@ -324,7 +331,8 @@ export class Occlusion {
       // that left her all but invisible. A column is 0.71 across; half of it splits the two.
       if (models === WRIGHTS && Math.abs(o[0]! + o[1]! - t[0]! - t[1]!) / 2 >= SAME_COLUMN)
         continue;
-      if (Occlusion.cover(o, t) >= (self >= 0 ? COVER_UNIT : COVER)) this.unitFade[j] = 1;
+      const need = models === WRIGHTS ? COVER_IDLE : self >= 0 ? COVER_UNIT : COVER;
+      if (Occlusion.cover(o, t) >= need) this.unitFade[j] = 1;
     }
   }
 }
