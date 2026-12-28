@@ -551,6 +551,33 @@ ${PP} .sw-turn__aim[hidden] { display: none; }
 .sw-turn__bonus[hidden] { display: none; }
 /* fix26a (panel23d #3): the pill is a button; it opens the bonus card below. */
 button.sw-turn__bonus { border: 0; cursor: pointer; pointer-events: auto; }
+/* As a button it lost its words' size to '.sw-hud button { font: inherit }' (22 px on desktop,
+   overflowing the turn box): restate them at a specificity that beats it, under the PP/PL sizes. */
+.sw-hud button.sw-turn__bonus { font-family: var(--sw-font-body); font-size: 13px; font-weight: 800; line-height: 1.15; }
+/* The pill's tap area is 44 px tall (the HUD's tap-size rule) while it looks as before: a
+   transparent border the background does not paint, pulled back by a negative margin so the
+   layout is unchanged. Desktop and portrait grow it upward over the turn words (nothing tappable
+   there); landscape, whose pill hangs centred beside the box, grows it both ways. */
+.sw-hud button.sw-turn__bonus { background-clip: padding-box; border: 0 solid transparent;
+  border-top-width: 25px; margin-top: -21px; }
+${PP} button.sw-turn__bonus { border-top-width: 32px; margin-top: -32px; line-height: 1; }
+${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
+  margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
+/* A missed goal adds a "Missed" tag. Desktop: the tag wraps under the goal rather than widen the
+   turn box past its slot. Portrait: just "☆ Missed" (the card and aria label keep the goal), and
+   on narrow phones the pill stops at 132 px so the weather chip keeps its room (fix26c measured). */
+.sw-turn__text { min-width: 0; }
+.sw-turn__bonus { max-width: 100%; flex-wrap: wrap; }
+${PL} .sw-turn__bonus { max-width: none; flex-wrap: nowrap; }
+${PP} .sw-turn__bonus { flex-wrap: nowrap; }
+${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { display: none; }
+/* fix26a's "Chasm drop" is longer than "Edge drop" was: at 360 px the pill widened the turn box
+   until the weather chip's "Next: Wind" was cut. Narrow phones trim the pill's padding and weight
+   and the turn box's gap (about 8 px back). */
+@media (max-width: 380px) {
+  ${PP} button.sw-turn__bonus { max-width: 132px; padding: 0 2px 0 1px; gap: 0; font-weight: 700; }
+  ${PP} .sw-turn { gap: 1px; }
+}
 .sw-turn__bonus:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
 .sw-bonus-card { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 32;
   width: min(320px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 36px 12px 14px;

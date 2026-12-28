@@ -720,3 +720,10 @@ The rollout has three gates:
 - **Landscape:** phone landscape drops the calm-turn intro line for room; the result shows on one line.
 - **Rain card:** the Rain card comes at Millrace turn 3, in battle 1, not later.
 - **Daily:** the first daily opens with an intro card; on phones a floating DAILY tag marks the battle.
+
+## D-089 · Chasm-drop bonus, Loses ★, true 130% text, Battles goals (2026-12-27; fix26a, fix26b)
+- **Chasm:** the board rim never drops a unit; only chasm tiles do. The goal reads "Push a Drowned into a chasm" (chip "Chasm drop"), and chasm tiles get a gold hairline while it is live.
+- **Bonus:** previews tag "Loses ★" on wins that forfeit the bonus. Hint breaks ties toward the bonus; when no line earns it, it says "Wins, but no bonus ★." The bonus card is tappable, the third star shimmers, and the Win-by-T stamp appears. Spanish tag: "Consigue ★".
+- **Larger text:** at Larger, read chrome has a 15 px floor; buttons, badges and the es portrait weather card stay capped; uncapped text goes to the full 130%.
+- **Battles:** the list keeps content order (run order is a per-seed shuffle). Rows name their missing goals; missed bonuses show as ☆ "Missed".
+- **Daily:** the intro card names the heroes and weathers.
