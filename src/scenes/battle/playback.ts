@@ -182,6 +182,7 @@ export function mountPlayback(scene: BattleCore): void {
       scene.edgeTick();
       scene.peekChips?.tick(scene.peekAt, scene.peekAvoid);
       if (scene.hintStepTwo) scene.stepTwo();
+      else if (!scene.queue.busy) scene.warmHint();
       scene.tickWeatherRibbon(dt);
       const held = scene.resultHold;
       if (held && !scene.queue.busy) {

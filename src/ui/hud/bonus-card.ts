@@ -15,14 +15,17 @@ import type { HudCore } from './core';
 import { attr, show, text } from './dom';
 
 /** Counting goals with more than one kill show "1 of 2 so far"; the others show their state. */
-function progressOf(b: BattleState): string {
+function progressOf(b: BattleState, outlook: 'track' | 'risk' | null): string {
   const p = b.bonus!;
   const state = bonusChip(b) ?? 'pending';
   const n = bonusCount(p);
   const counted = p.kind !== 'quick' && p.kind !== 'noHurt' && p.kind !== 'multiKill' && n > 1;
-  if (counted && state === 'pending')
-    return t('battle.bonus.card.progress', { count: Math.min(p.count, n), n });
-  return t(`battle.bonus.state.${state}`);
+  const shown = state === 'pending' && outlook ? outlook : state;
+  if (counted && state === 'pending') {
+    const so = t('battle.bonus.card.progress', { count: Math.min(p.count, n), n });
+    return outlook ? `${so} · ${t(`battle.bonus.outlook.${outlook}`)}` : so;
+  }
+  return t(`battle.bonus.state.${shown}`);
 }
 
 export function mountBonusCard(hud: HudCore): void {
@@ -57,13 +60,21 @@ export function mountBonusCard(hud: HudCore): void {
   attr(pill, 'aria-controls', 'sw-bonus-card');
   attr(pill, 'aria-expanded', 'false');
   hud.floatHost.append(card);
+  // gap33b: the ★ outlook's live line (render.ts renderBonus fills it once per change).
+  hud.bonusSay = h('span', {
+    class: 'sw-sr',
+    role: 'status',
+    'aria-live': 'polite',
+    'data-testid': 'bonus-say',
+  });
+  hud.floatHost.append(hud.bonusSay);
 
   const isOpen = (): boolean => !card.hidden;
   function fill(): boolean {
     const b = hud.battle();
     if (!b?.bonus) return false;
     text(goal, bonusLine(b.bonus));
-    text(progress, progressOf(b));
+    text(progress, progressOf(b, hud.bonusOutlook));
     const w = b.bonus.kind === 'fallKill' ? t('battle.bonus.card.where.fallKill') : '';
     text(where, w);
     show(where, w !== '');

@@ -122,6 +122,15 @@ export interface HudCore {
   bonusOff: boolean;
   /** fix25a: the chip's state at the last render, to stamp "Bonus ★ earned" once as it is met. */
   bonusWas: 'pending' | 'done' | 'failed' | null;
+  /**
+   * gap33b: where following the Hint leads the pending goal (`setBonusOutlook`): `track` earns
+   * it, `risk` wins without it, null unknown (no kill goal, Tempest, not read yet).
+   */
+  bonusOutlook: 'track' | 'risk' | null;
+  /** gap33b: the polite live line that says the outlook when it changes (once per change). */
+  bonusSay: HTMLSpanElement;
+  /** gap33b: the outlook last said on `bonusSay`, so a re-render never says it twice. */
+  bonusSaid: 'track' | 'risk' | null;
   turnText: HTMLSpanElement;
   renderMute: () => void;
   turn: HTMLDivElement;

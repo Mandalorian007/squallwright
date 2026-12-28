@@ -74,6 +74,10 @@ export interface BattleProbe {
   selection(): Selection;
   /** flow15: the action the last Hint pointed at (it never arms it), for tests and the bot. */
   hinted(): Action | null;
+  /** gap33b: how long each Hint tap took, ms (dev; the last 50). */
+  hintTimes(): number[];
+  /** gap33b: the Hint's read-ahead for the state in hand has finished. */
+  hintWarmed(): boolean;
   /** Client (page) coordinates of a tile's centre, for taps in the tests. */
   screenOf(x: number, y: number): { x: number; y: number };
   /** fix29b: a unit's body on screen (client px), or null. */

@@ -345,6 +345,11 @@ export function mountLayer(hud: HudCore): HudLayer {
       hud.render();
     },
     nudgeHelp: hud.nudge,
+    setBonusOutlook(o) {
+      if (hud.bonusOutlook === o) return;
+      hud.bonusOutlook = o;
+      hud.render();
+    },
     sayNote(t) {
       hud.ctlNote = t;
       hud.render();

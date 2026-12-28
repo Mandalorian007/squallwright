@@ -7,6 +7,8 @@ export {
   hintOutlook,
   hintPlan,
   housesAtRisk,
+  type OutlookRun,
+  outlookRun,
   restartTurn,
   suggest,
   turnTouched,
