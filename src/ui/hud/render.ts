@@ -270,7 +270,7 @@ export function mountRender(hud: HudCore): void {
    * button keeps its foot and grows up; Undo, Restart and Hint step up by as much, into the gap
    * the column keeps under the heroes' cards, so no button ever lies over another.
    */
-  /** The lip a button's shadow keeps under it: rows this close already sit flush today. */
+  /** The gap the stepped-up row keeps under the heroes' cards. */
   const END_LIP = 4;
   function fitEnd(): void {
     const ctl = hud.controls;
@@ -283,7 +283,8 @@ export function mountRender(hud: HudCore): void {
     if (!top || row.length === 0) return;
     const foot = Math.max(...row.map((e) => e.getBoundingClientRect().bottom));
     const over = (): number => foot - top.getBoundingClientRect().top;
-    if (over() <= END_LIP) return;
+    // Any overlap counts: the first battle's row sat 2 px into End turn's box (667x375, English).
+    if (over() <= 0.5) return;
     const room = Math.floor(
       ctl.getBoundingClientRect().top - hud.units.getBoundingClientRect().bottom - END_LIP,
     );

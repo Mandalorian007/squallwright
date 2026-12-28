@@ -416,6 +416,12 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       d.append(deck);
       d.append(el('p', 'sw-run__decknote', weatherLine(kinds)));
     }
+    // fit34: on a short phone at Larger text the card scrolls inside its cell; say so.
+    const more = (): void => {
+      d.toggleAttribute('data-more', d.scrollHeight - d.scrollTop - d.clientHeight > 4);
+    };
+    d.addEventListener('scroll', more, { passive: true });
+    if (typeof ResizeObserver === 'function') new ResizeObserver(more).observe(d);
     return d;
   };
 

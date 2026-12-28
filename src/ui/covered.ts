@@ -82,6 +82,8 @@ export function coveredButtons(root: ParentNode, doc: Document = document): stri
       const cover = hit?.closest(CONTROL);
       if (!hit || !cover || cover === el || el.contains(cover) || cover.contains(el)) continue;
       if (behindSurface(el, cover)) continue;
+      // A control cut to its shape (clip-path) takes no tap at a point outside the shape.
+      if (!doc.elementsFromPoint(x, y).some((e) => e === el || el.contains(e))) continue;
       const txt = (el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 30);
       // copy-ok: a layout debug line for tests, never shown
       out.push(`${nameOf(el)}: covered by ${nameOf(cover)} (${where}) "${txt}"`);

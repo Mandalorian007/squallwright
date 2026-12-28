@@ -319,7 +319,96 @@ test.describe('title at 360x640, Larger text, es', () => {
     await snap(page, 'title-confirm-es-360x640-larger');
     // Kept: the rows that stepped aside come back.
     await page.getByTestId('new-run-keep').click();
-    await expect(page.getByTestId('battles')).toBeVisible();
+    await expect(page.getByTestId('new-run-confirm')).toHaveCount(0);
+    await expect(page.getByTestId('continue')).toBeVisible();
     await titleClear(page, 360, 640, 'title after keeping the run');
   });
 });
+
+/**
+ * The region map (found by the covered-button check itself): a marker's box lay over the next
+ * marker's corner in Spanish, and at Larger text on a short phone the region card ran down under
+ * Back and Set out. A player past the tutorial reaches it from New run.
+ */
+for (const [width, height] of [
+  [360, 640],
+  [667, 375],
+  [390, 844],
+] as const) {
+  test.describe(`region map at ${width}x${height}, Larger text, es`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+    test('each marker takes its own taps and the card stays above the buttons', async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await boot(page, `${DEV_URL}?lang=es`);
+      await page.evaluate(() => {
+        const env = (d: unknown) => JSON.stringify({ v: 1, t: 0, d });
+        localStorage.setItem(
+          'thunderclap:squallwright:tutorial',
+          env({
+            version: 1,
+            seen: ['intents', 'select', 'move', 'ability', 'endTurn'],
+            finished: true,
+          }),
+        );
+      });
+      await titleLarger(page, 'es');
+      await page.getByTestId('start').click();
+      await expect(page.getByTestId('run-set-out')).toBeVisible();
+      await settled(page);
+      await snap(page, `map-es-${width}x${height}-larger`);
+
+      // A tap on a marker's dot, on its name, or just inside its name's corners is its own.
+      const strays = await page.evaluate(() => {
+        const bad: string[] = [];
+        for (const m of document.querySelectorAll<HTMLElement>('.sw-run__marker')) {
+          for (const part of ['.sw-run__dot', '.sw-run__mname']) {
+            const r = (m.querySelector(part) as HTMLElement).getBoundingClientRect();
+            const points = [
+              [r.left + r.width / 2, r.top + r.height / 2],
+              [r.left + 3, r.top + 3],
+              [r.right - 3, r.top + 3],
+              [r.left + 3, r.bottom - 3],
+              [r.right - 3, r.bottom - 3],
+            ];
+            for (const [x, y] of points) {
+              const hit = document.elementFromPoint(x as number, y as number);
+              if (!hit || !m.contains(hit)) {
+                bad.push(
+                  `${m.dataset.testid} ${part} at ${Math.round(x as number)},${Math.round(y as number)}`,
+                );
+              }
+            }
+          }
+        }
+        return bad;
+      });
+      expect(strays).toEqual([]);
+      for (const n of await rects(page, '.sw-run__mname')) onScreen(n, width, height, 'a map name');
+
+      // The card ends above Back and Set out; if it scrolls inside, it says so.
+      const [card] = await rects(page, '[data-testid="run-region-detail"]');
+      expect(card).toBeDefined();
+      for (const b of await rects(page, '.sw-run__foot button')) {
+        onScreen(b, width, height, 'a foot button');
+        expect(apart(card!, b), `card ${card} vs button ${b}`).toBe(true);
+      }
+      const d = page.getByTestId('run-region-detail');
+      const over = await d.evaluate((e) => e.scrollHeight - e.clientHeight);
+      expect(await d.evaluate((e) => e.hasAttribute('data-more'))).toBe(over > 4);
+      await d.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+      await frames(page);
+      expect(await d.evaluate((e) => e.hasAttribute('data-more'))).toBe(false);
+      expect(await overflows(page)).toEqual([]);
+
+      // Picking the far marker by its name picks that region.
+      await page.locator('[data-testid="run-region-gale-cliffs"] .sw-run__mname').tap();
+      await expect(page.getByTestId('run-region-gale-cliffs')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(await overflows(page)).toEqual([]);
+    });
+  });
+}
