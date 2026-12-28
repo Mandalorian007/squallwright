@@ -110,7 +110,7 @@ import {
   savedRunLabel,
 } from './scenes/battle';
 import { contentAndRules, openSave } from './scenes/battle-deps';
-import { newRunState, runOver, sceneFor, tutorialRunBattle } from './scenes/flow';
+import { continuePlan, newRunState, runOver, tutorialRunBattle } from './scenes/flow';
 import { createRunScene } from './scenes/run';
 import { createStoryScene, nextStormNudge, storyDue } from './scenes/story';
 import { createTitleScene } from './scenes/title';
@@ -583,8 +583,10 @@ async function main(root: HTMLElement): Promise<void> {
   const resumeRun = () => {
     const save = slot();
     const saved = save ? resume(save) : null;
-    if (!saved) return newRun();
-    return sceneFor(saved) === 'run' ? toRun(saved) : battle({ start: saved });
+    // cont34: the same plan the title's label reads (scenes/battle/save.ts savedRunLabel).
+    const plan = continuePlan(loadContent(), saved);
+    if (!saved || !plan) return newRun();
+    return plan.scene === 'run' ? toRun(saved) : battle({ start: saved });
   };
 
   const toTitle = (opts: { battles?: boolean } = {}) => {
