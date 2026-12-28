@@ -114,6 +114,8 @@ export interface RenderLayer extends ViewLayer {
   showPreview(preview: Preview | null): void;
   /** Hold-to-see-through: fade houses, units and hills that hide tiles. */
   setSeeThrough(on: boolean): void;
+  /** fix29b: a unit's body on screen (CSS px, the canvas's box), the area a tap picks it by. */
+  bodyRect?(unit: UnitId): { x: number; y: number; w: number; h: number } | null;
   /** World tile → screen point (CSS px), for anchoring UI to the board. */
   toScreen(x: number, y: number, height?: number): { px: number; py: number };
   /**

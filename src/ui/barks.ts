@@ -29,6 +29,7 @@ export const BARK_CAPS: Readonly<Record<BarkTrigger, number>> = {
   triple: 2,
   combo: 3,
   saved: 2,
+  overboard: 2,
   firstKill: 1,
   kill: 2,
   allyHurt: 2,
@@ -80,7 +81,7 @@ const isWright = (d: string | undefined): d is WrightId =>
 
 /**
  * The trigger and speaker this dispatch earns, or null. Priority: won, three or more kills, two,
- * a house saved, the first kill, low health, slam, frozen, a later kill, hurt (the hero, or a
+ * a house saved, a Gust fall into a chasm (fix29b), the first kill, low health, slam, frozen, a later kill, hurt (the hero, or a
  * friend calling out to them). Counts the trigger in `mem` when it returns one; `mem.kills`
  * always.
  */
@@ -93,13 +94,19 @@ export function barkMoment(
   let kills = 0;
   let won = false;
   let slam = false;
+  // fix29b (panel23e-a: Osric's "One overboard" after a shatter and a rim slam): only a real fall
+  // (into a chasm) says overboard.
+  let fell = false;
   let frozen = false;
   let hurt: WrightId | null = null;
   for (const e of events) {
     if (e.type === 'death' && e.side === 'drowned') kills++;
     else if (e.type === 'battleWon') won = true;
     else if (e.type === 'bump' || e.type === 'fall' || e.type === 'pushEdge') {
-      if (input.unitOf(e.unit)?.side === 'drowned') slam = true;
+      if (input.unitOf(e.unit)?.side === 'drowned') {
+        slam = true;
+        if (e.type === 'fall') fell = true;
+      }
     } else if (e.type === 'freeze') {
       if (input.unitOf(e.unit)?.side === 'drowned') frozen = true;
     } else if (e.type === 'damage' && e.amount > 0) {
@@ -135,6 +142,11 @@ export function barkMoment(
     const r = pick('saved', castBy);
     if (r) return r;
   }
+  const slammer = heroOf('gust');
+  if (fell && slammer && caster === slammer) {
+    const r = pick('overboard', speaker(slammer));
+    if (r) return r;
+  }
   if (kills >= 1 && before === 0) {
     const r = pick('firstKill', castBy ?? any());
     if (r) return r;
@@ -148,7 +160,6 @@ export function barkMoment(
       }
     }
   }
-  const slammer = heroOf('gust');
   if (slam && slammer && caster === slammer) {
     const r = pick('slam', speaker(slammer));
     if (r) return r;

@@ -18,6 +18,7 @@ import { FIRST_HERO, STORY_REGION_IDS, WRIGHT_IDS } from './registry';
 export const WRIGHTS: readonly WrightId[] = WRIGHT_IDS;
 
 export const BARK_TRIGGERS = [
+  'overboard',
   'firstKill',
   'kill',
   'combo',

@@ -6,6 +6,7 @@
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import type { DailySetup } from '../../game/daily';
+import type { Pick } from '../../game/view';
 import type { Action, GameEvent, GameState } from '../../rules/types';
 import type { Selection } from '../battle-model';
 
@@ -75,6 +76,10 @@ export interface BattleProbe {
   hinted(): Action | null;
   /** Client (page) coordinates of a tile's centre, for taps in the tests. */
   screenOf(x: number, y: number): { x: number; y: number };
+  /** fix29b: a unit's body on screen (client px), or null. */
+  bodyOf(unit: string): { x: number; y: number; w: number; h: number } | null;
+  /** fix29b: what a tap at this client point picks. */
+  pickAt(x: number, y: number): Pick | null;
   skip(): void;
   /**
    * Input-to-highlight timings, ms: in the handler, and to the next rendered frame. `interval`

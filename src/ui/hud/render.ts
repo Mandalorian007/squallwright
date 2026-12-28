@@ -25,6 +25,8 @@ const AIM_KEY = {
 const MAPS = loadContent().maps;
 /** fix25a: how long the "Bonus ★ earned" stamp stays (its CSS pop and fade fit inside). */
 export const BONUS_STAMP_MS = 1600;
+/** fix29b: on the winning blow the stamp follows its SAVED! by this long. */
+export const BONUS_STAMP_WIN_DELAY_MS = 450;
 
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
@@ -112,7 +114,7 @@ export function mountRender(hud: HudCore): void {
       attr(chip, 'data-state', null);
       return;
     }
-    if (was === 'pending' && state === 'done') stampBonus();
+    if (was === 'pending' && state === 'done') stampBonus(b.phase === 'won');
     attr(chip, 'data-state', state);
     attr(chip, 'data-tone', state === 'done' ? 'good' : state === 'failed' ? 'bad' : null);
     // Desktop says the goal ("Chasm drop 1/2"); portrait's narrow box keeps the ★, the count and
@@ -144,17 +146,26 @@ export function mountRender(hud: HudCore): void {
     hud.bonusCard?.refresh();
   }
 
-  /** fix25a: the brief "Bonus ★ earned" stamp over the board, said once to a screen reader. */
-  function stampBonus(): void {
+  /**
+   * fix25a: the brief "Bonus ★ earned" stamp over the board, said once to a screen reader.
+   * fix29b (panel23e-a F5: SAVED! hidden behind it): earned by the winning blow, it waits for the
+   * blow's SAVED! to pop and stands low on the screen (`data-win`), clear of SAVED! over the
+   * board and of the TOWN SAFE! ribbon up top.
+   */
+  function stampBonus(win = false): void {
     hud.floatHost.querySelector('.sw-bonus-stamp')?.remove();
     const stamp = h(
       'div',
       { class: 'sw-bonus-stamp', role: 'status', 'data-testid': 'bonus-earned' },
       t('battle.bonus.earned'),
     );
+    if (win) {
+      stamp.dataset.win = '';
+      stamp.style.animationDelay = `${BONUS_STAMP_WIN_DELAY_MS}ms`;
+    }
     hud.floatHost.append(stamp);
-    sting('sting.star', 0.05, 1.12);
-    setTimeout(() => stamp.remove(), BONUS_STAMP_MS);
+    sting('sting.star', win ? 0.05 + BONUS_STAMP_WIN_DELAY_MS / 1000 : 0.05, 1.12);
+    setTimeout(() => stamp.remove(), BONUS_STAMP_MS + (win ? BONUS_STAMP_WIN_DELAY_MS : 0));
   }
 
   /**

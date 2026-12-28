@@ -190,7 +190,10 @@ ${PP} .sw-turn__text { font-size: 14px; line-height: 20px; }
 .sw-wcard__name { font-family: var(--sw-font-display); font-weight: 900; font-size: 20px; line-height: 1;
   text-transform: uppercase; color: var(--sw-wright); white-space: nowrap; }
 .sw-wcard__role { font-weight: 400; font-size: 11px; color: ${MUTED}; text-transform: none; letter-spacing: 0;
-  font-family: var(--sw-font-body); margin-left: 4px; }
+  font-family: var(--sw-font-body); margin-left: 4px; display: inline-block; white-space: normal; }
+/* fix29b: a long title ("Guardiana de la escarcha") drops under the name as a block, not past the
+   hearts; the name's own word still never breaks. */
+.sw-wcard__name { white-space: normal; }
 .sw-wcard__hp { display: flex; gap: 3px; justify-self: end; }
 .sw-pip { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--sw-bone); }
 .sw-pip[data-on] { background: var(--sw-bone); }

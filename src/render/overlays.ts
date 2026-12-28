@@ -2127,10 +2127,10 @@ export class Overlays {
     this.flat(d, 'quad', end.x, end.y, c, 0, 0.94, 0.009);
     c[3] = 1;
     this.flat(d, 'ring', end.x, end.y, c, 0, 1.0 + 0.12 * breathe, 0.014);
-    // After a move, a thinner arrow on to the ability's target.
-    if (h.move && h.target && (h.target.x !== h.move.x || h.target.y !== h.move.y)) {
-      this.thickArrow(d, h.move.x, h.move.y, h.target.x, h.target.y, base, 0.6);
-    }
+    // fix29b (panel23e-a F2): no second arrow on to the ability's target after a move. For a
+    // one-tile move the walk's arrow hid under the wright and her copy, and the long second
+    // arrow was the one "Move Wren to the arrow" sent the player to: a tile she can't walk to.
+    // Step 2 of the hint marks the target once she stands on the end tile.
   }
 
   /**

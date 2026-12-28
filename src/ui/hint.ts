@@ -95,8 +95,8 @@ export interface HintFocus {
   /** The wright to outline (null: End turn). */
   unit: string | null;
   /**
-   * The tiles to pulse, in order: the move's end (or the ability's target), then, after a move,
-   * the target of the ability it sets up. Empty for End turn.
+   * The tiles to pulse: the move's end, or the ability's target. Never the target a move sets up
+   * (fix29b: that read as the place to walk). Empty for End turn.
    */
   tiles: Coord[];
   /**
@@ -172,6 +172,10 @@ function targetWords(
   bare = false,
 ): string {
   const there = unitOn(state, a.x, a.y);
+  // fix29b (panel23e-a: "Wren: Bolt Hesper" read as zapping a friend): a bolt aimed at a hero
+  // chains through her, so it says so.
+  if (there && there.id !== a.unit && there.side === 'wright' && a.ability === 'bolt')
+    return t('hint.to.through', { name: unitShort(there.def) });
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
   const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
@@ -334,12 +338,10 @@ export function describeHint(
     return {
       text: short([line], plan),
       unit: a.unit,
-      tiles: then
-        ? [
-            { x: a.x, y: a.y },
-            { x: then.x, y: then.y },
-          ]
-        : [{ x: a.x, y: a.y }],
+      // fix29b (panel23e-a F2: "Move Wren to the arrow" and six "can't walk there" taps): only
+      // the tile to walk to is marked. The follow-up's target pulsed too, and its arrow was the
+      // one the eye found; step 2 marks the target once she stands there.
+      tiles: [{ x: a.x, y: a.y }],
       select: { unit: a.unit, ability: null, armed: null },
       kind: 'step',
     };
