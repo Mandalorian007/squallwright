@@ -205,7 +205,15 @@ test.describe('fix26c landscape stars', () => {
         return {
           stars: box(document.querySelector('.sw-turn__stars')),
           turn: box(document.querySelector('.sw-turn__text')),
-          bonus: box(document.querySelector('.sw-turn__bonus')),
+          // The pill as drawn: its 44 px tap area is a transparent border around it.
+          bonus: (() => {
+            const e = document.querySelector<HTMLElement>('.sw-turn__bonus');
+            const b = box(e);
+            if (!e || !b) return null;
+            const cs = getComputedStyle(e);
+            const t = parseFloat(cs.borderTopWidth);
+            return { ...b, y: b.y + t, h: b.h - t - parseFloat(cs.borderBottomWidth) };
+          })(),
           aim: box(document.querySelector('.sw-turn__aim:not([hidden])')),
           btns: box(document.querySelector('.sw-turn__btns')),
           cards: [...document.querySelectorAll('.sw-wcard')].map(box).filter((b) => b !== null),
