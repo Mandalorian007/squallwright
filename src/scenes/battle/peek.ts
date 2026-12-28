@@ -4,6 +4,7 @@
  */
 
 import { t } from '../../content/copy';
+import { HOUSE_H, ROOF_H } from '../../render/layout';
 import type { GameEvent } from '../../rules/types';
 import { type PeekRect, peekBoxes } from '../../ui/peek-chips';
 import { helpCache } from '../guide-truth';
@@ -47,6 +48,20 @@ export function mountPeek(scene: BattleCore): void {
       const top = scene.render.toScreen(cx, cy, 0.9);
       const half = Math.abs(scene.render.toScreen(cx + 1, cy).px - c.px) * 0.64 * n;
       out.push({ x: c.px - half, y: top.py, w: 2 * half, h: c.py - top.py + half * 0.3 });
+    }
+    // fix26c (panel23d: "Kills" drawn over a house): every house's walls and roof too, so a chip
+    // never hides a house the player is guarding, nor its hit badge's spot over the roof.
+    const b = scene.state().battle;
+    if (b) {
+      for (let i = 0; i < b.tiles.length; i++) {
+        if (b.tiles[i]!.kind !== 'house') continue;
+        const x = i % b.width;
+        const y = (i - x) / b.width;
+        const c = scene.render.toScreen(x, y);
+        const top = scene.render.toScreen(x, y, HOUSE_H + ROOF_H);
+        const half = Math.abs(scene.render.toScreen(x + 1, y).px - c.px) * 0.55;
+        out.push({ x: c.px - half, y: top.py, w: 2 * half, h: c.py - top.py + half * 0.5 });
+      }
     }
     return out;
   };

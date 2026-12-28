@@ -86,6 +86,8 @@ export interface PeekChips {
 const BODY_H = 0.9;
 /** Gap between a chip and what it sits beside, CSS px. */
 const GAP = 3;
+/** fix26c: the clear space kept between two chips, CSS px. */
+export const CHIP_GAP = 6;
 /** Re-place a still chip set this often (frames), for plates and badges that came late. */
 const REPLACE = 12;
 
@@ -253,7 +255,14 @@ export function createPeekChips(doc: Document, host: HTMLElement): PeekChips {
         const hh = c.el.offsetHeight;
         const r = placeChip(a.c, a.top, a.tw, w, hh, boxes, bound);
         c.box = r;
-        boxes.push(r);
+        // fix26c (panel23d: two "Kills" chips on neighbouring Drowned read as one stacked tag):
+        // a placed chip keeps the next one CHIP_GAP px clear on every side, so they stagger.
+        boxes.push({
+          x: r.x - CHIP_GAP,
+          y: r.y - CHIP_GAP,
+          w: r.w + 2 * CHIP_GAP,
+          h: r.h + 2 * CHIP_GAP,
+        });
         // Only a moved chip is written.
         const at = `translate(${r.x}px, ${r.y}px)`;
         if (at !== c.at) {
