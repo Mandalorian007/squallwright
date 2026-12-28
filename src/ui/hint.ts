@@ -337,11 +337,14 @@ export function describeHint(
   }
   if (a.type === 'move') {
     const then = plan.follow?.type === 'ability' ? plan.follow : null;
-    const line = then
-      ? t('hint.moveThen', { who, ability: ABILITY[then.ability] ?? then.ability })
-      : t('hint.move', { who });
+    const ability = then ? (ABILITY[then.ability] ?? then.ability) : '';
+    // polish31 (panel23g-a #4: "Move Osric to the arrow, then Gust." said nothing of why): a
+    // shorter wording ("Move Osric there, then Gust.") leaves room for what it does.
+    const lines = then
+      ? [t('hint.moveThen', { who, ability }), t('hint.moveThenShort', { who, ability })]
+      : [t('hint.move', { who })];
     return {
-      text: short([line], plan),
+      text: short(lines, plan),
       unit: a.unit,
       // fix29b (panel23e-a F2: "Move Wren to the arrow" and six "can't walk there" taps): only
       // the tile to walk to is marked. The follow-up's target pulsed too, and its arrow was the
@@ -388,13 +391,21 @@ function short(lines: readonly string[], plan: HintPlan): string {
   const firstOf = (gain: string) => gain.trim().split(/(?<=[.!])\s+/)[0] ?? '';
   const full = firstOf(gains(plan));
   const compact = firstOf(gains(plan, true));
-  for (const first of [full, compact]) {
+  // polish31 (panel23g-b #7: on B3 T2 the Hint's Gust threw the beetle into a house, Town −1,
+  // and the line only said what it saved): a line whose own steps hit a house says so, and that
+  // price is never the part dropped to fit.
+  const g = plan.gain;
+  const price = g && !g.win && g.housesHit > 0 ? t('hint.costsHouse', { n: g.housesHit }) : '';
+  const tails = price
+    ? [full && `${full} ${price}`, compact && `${compact} ${price}`, price].filter(Boolean)
+    : [full, compact];
+  for (const tail of tails) {
     for (const line of lines) {
-      const both = first ? `${line} ${first}` : line;
+      const both = tail ? `${line} ${tail}` : line;
       if (wordCount(both) <= 10) return both;
     }
   }
-  return lines.at(-1) ?? '';
+  return price ? `${lines.at(-1) ?? ''} ${price}` : (lines.at(-1) ?? '');
 }
 
 /** The selector the skin lane gives the Hint button. */

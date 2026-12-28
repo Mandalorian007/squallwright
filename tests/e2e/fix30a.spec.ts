@@ -274,12 +274,12 @@ test.describe('es, end-turn confirm', () => {
 });
 
 // panel23f-a: the TEMPEST tag was clipped under the "★Shatter" pill on battle 3 (The Cut).
-// (360x640 at Larger text is left out: there the weather card's "Next: Frost" spills on its own,
-// with or without the tag, whichever level is on.)
+// polish31: 360x640 at Larger text too (fix30a left it out for the weather card's spill).
 for (const [width, height, text] of [
   [390, 844, 'normal'],
   [390, 844, 'larger'],
   [360, 640, 'normal'],
+  [360, 640, 'larger'],
 ] as const) {
   test.describe(`Tempest tag, ${width}x${height} ${text}`, () => {
     test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });

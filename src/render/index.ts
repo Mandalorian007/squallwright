@@ -456,7 +456,13 @@ export function createRender(ctx: SwCtx): BoardView {
   // hero30: the Hint's end tile wears a pin over the plates and tags (hint-pin.ts).
   const hintPin = new HintPin(ctx.ui.layers.layout);
   const pinAt = { px: 0, py: 0 };
-  /** The pin stands over the see-through hero a hinted move shows, or over the target's head. */
+  /** The tile the pin points at while it shows (a tap on the pin is a tap on it). */
+  let pinTile: { x: number; y: number } | null = null;
+  /**
+   * polish31 (panel23g-a/b: upright and in landscape the tip sat over a head or 50 px above its
+   * tile, and a tap at the tip landed a tile off): the pin's tip touches the centre of the hinted
+   * tile's top, where a unit's feet stand, so it points at that tile in every orientation.
+   */
   const placeHintPin = (hide: boolean): void => {
     const h = overlays.hint;
     const end = h ? (h.move ?? h.target) : null;
@@ -464,18 +470,12 @@ export function createRender(ctx: SwCtx): BoardView {
     const who = h ? model.unitById(h.unit) : null;
     if (hide || !h || !end || !t || !who || who.gone) {
       hintPin.hide();
+      pinTile = null;
       return;
     }
-    let top = topOf(t.kind) + 0.2;
-    if (h.move) top = standOf(t.kind) + 1.05;
-    else {
-      for (const u of model.units) {
-        if (u.gone || Math.round(u.x) !== end.x || Math.round(u.y) !== end.y) continue;
-        if (unitBox(u, headBox)) top = headBox.y1 + 0.08;
-      }
-    }
-    cam.toScreen(space.wx(end.x), top, space.wz(end.y), pinAt);
+    cam.toScreen(space.wx(end.x), standOf(t.kind), space.wz(end.y), pinAt);
     hintPin.show(pinAt.px, pinAt.py);
+    pinTile = { x: end.x, y: end.y };
   };
 
   // Juice (juice lane): damage numbers, callouts and turn ribbons, over the plates.
@@ -699,6 +699,10 @@ export function createRender(ctx: SwCtx): BoardView {
   const pick = (px: number, py: number): Pick | null => {
     if (model.w === 0) return null;
     fitCamera();
+    // polish31: a tap on the Hint's pin is a tap on the tile it points at.
+    if (pinTile && hintPin.hits(px, py) && model.tile(pinTile.x, pinTile.y)) {
+      return asPick(pinTile.x, pinTile.y);
+    }
     if (!cam.rayAt(px, py)) return null;
     let bestT = Infinity;
     let hitUnit: UnitView | null = null;

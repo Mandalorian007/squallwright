@@ -262,6 +262,12 @@ const STYLE = `
 .tc-region[data-region="cardLane"] > .sw-kit .sw-kit__title { font-size: 15px; }
 .tc-region[data-region="cardLane"] > .sw-kit .sw-kit__line { font-size: 11.5px; line-height: 1.12;
   -webkit-line-clamp: 3; line-clamp: 3; }
+.tc-region[data-region="cardLane"] > .sw-kit[data-fit] .sw-kit__line { font-size: 10.5px;
+  line-height: 1.1; }
+.tc-region[data-region="cardLane"] > .sw-kit[data-fit="2"] .sw-kit__picbox,
+.tc-region[data-region="cardLane"] > .sw-kit[data-fit="3"] .sw-kit__picbox { width: 58px; }
+.tc-region[data-region="cardLane"] > .sw-kit[data-fit="3"] .sw-kit__line { -webkit-line-clamp: 4;
+  line-clamp: 4; }
 .tc-region[data-region="left"] > .sw-kit { height: auto; min-height: 64px; align-items: flex-start;
   padding-top: 6px; padding-bottom: 6px; }
 .tc-region[data-region="left"] > .sw-kit .sw-kit__where { white-space: normal; }
@@ -381,6 +387,23 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
   const set = (n: HTMLElement, t: string) => {
     if (n.textContent !== t) n.textContent = t;
   };
+  // polish31 (panel23g-b: the Gust card read "…Pushes hi…"): in the upright card lane, a rule
+  // that its three lines would cut steps down (smaller type, then a narrower picture, then a
+  // fourth line) until all of it shows. Measured only when what it says, or the room it has, changes.
+  let fitKey = '';
+  const fitLine = () => {
+    const lane = el.parentElement?.dataset.region === 'cardLane';
+    const key = lane ? `${line.textContent}|${el.clientWidth}` : '';
+    if (key === fitKey) return;
+    fitKey = key;
+    el.removeAttribute('data-fit');
+    if (!lane || el.clientWidth === 0) return;
+    const cut = () => line.scrollHeight > line.clientHeight + 1;
+    for (const step of ['1', '2', '3']) {
+      if (!cut()) return;
+      el.dataset.fit = step;
+    }
+  };
   return {
     el,
     update(v) {
@@ -415,6 +438,7 @@ export function createKitStrip(doc: Document, onTap: () => void): KitStrip {
       const whereText = kitWhere(v.state, v.tap);
       set(where, whereText);
       where.hidden = whereText === '';
+      fitLine();
       // The coach mark: the first pick of each hero this session, until it is tapped or the
       // hero is let go (then it never shows for them again).
       if (!coached.has(v.hero)) {

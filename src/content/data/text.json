@@ -255,7 +255,7 @@
       },
       {
         "title": "See every attack",
-        "text": "Strike marks show where each Drowned strikes next."
+        "text": "Strike marks show where each Drowned strikes next. Stand on gold tiles to kill, blue to guard."
       },
       {
         "title": "Move and act",
@@ -346,7 +346,7 @@
     "title": "How stormy?",
     "note": "You can change this any time in Settings.",
     "label": "Difficulty",
-    "change": "Changes apply from the next battle.",
+    "change": "Changes apply from the next battle, once all three heroes have joined.",
     "back": "Back",
     "levels": {
       "calm": {
@@ -879,8 +879,7 @@
       },
       "pickOrMend": "pick: an upgrade or town repair",
       "pick": "upgrade to pick",
-      "unlockNext": "★ {got}/{need} to unlock {name}",
-      "unlockFresh": "Next unlock: {name}, {need} ★ away"
+      "unlockNext": "{n} ★ to unlock {name}"
     },
     "upgrade": {
       "toPick": "{title} · {n} to pick",
@@ -1152,6 +1151,7 @@
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
     "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
+    "costsHouse": "{n, plural, one {Costs a house.} other {Costs # houses.}}",
     "win": "Wins the battle!",
     "winBonus": "Wins with the bonus ★!",
     "winNoBonus": "Wins, but no bonus ★.",
@@ -1173,6 +1173,7 @@
     "approach": "Move {who} to the arrow to close in.",
     "move": "Move {who} to the arrow.",
     "moveThen": "Move {who} to the arrow, then {ability}.",
+    "moveThenShort": "Move {who} there, then {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {
@@ -1768,8 +1769,8 @@
     },
     "setup": {
       "drop": "Gold tile: {what} from there drops a Drowned in the chasm.",
-      "sink": "Gold tile: {what} from there sinks a Drowned.",
-      "sinkMany": "Gold tile: {what} from there sinks {n} Drowned at once.",
+      "sink": "Gold tile: {what} from there kills a Drowned.",
+      "sinkMany": "Gold tile: {what} from there kills {n} Drowned at once.",
       "guard": "Blue tile: {what} from there stops a Drowned hitting a house.",
       "shatter": "Blue tile: {what} from there shatters the frozen Drowned."
     },
@@ -1850,7 +1851,8 @@
   "unlocks": {
     "heading": "Unlocks",
     "note": "Stars from every battle add up. Each unlock is yours for good.",
-    "progress": "{got}/{need} ★",
+    "progress": "{n} ★ to go",
+    "allEarned": "All unlocked",
     "earned": "Unlocked",
     "upgradeLine": "An upgrade for {hero}, in new runs",
     "schemeLine": "Hero colours, picked below",
@@ -1901,7 +1903,7 @@
       "comeBack": "Come back tomorrow to make it {n}.",
       "notWon": "Today is not won yet. You can play it again.",
       "stake": "Miss a day and it starts over.",
-      "nextIn": "Next storm in {h} h {m} min.",
+      "nextIn": "Next storm in {h}\u00a0h\u00a0{m}\u00a0min.",
       "risk": "Your daily streak is at {days}. Play today to keep it.",
       "ariaRisk": "Daily streak: {days}. Play today or it starts over.",
       "ariaSafe": "Daily streak: {days}. Safe for today. Come back tomorrow.",
