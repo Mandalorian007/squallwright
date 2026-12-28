@@ -5,18 +5,21 @@
 
 import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { t } from '../../content/copy';
+import { now } from '../../game/clock';
 import { discard, writeSave } from '../../game/controller';
 import {
   createDailySave,
   type DailySave,
   type DailySetup,
   dailyResult,
+  msUntilNextSquall,
   readRecord,
   recordResult,
   streaks,
   utcDateKey,
 } from '../../game/daily';
 import { mountDailyCard } from '../../game/daily/card';
+import { type StreakView, streakView } from '../../game/daily/streak';
 import {
   forgetStart,
   type RetryRecord,
@@ -88,6 +91,16 @@ export function dailyWon(date: string): boolean {
     return readRecord(save).days[date]?.best.won === true;
   } catch {
     return false;
+  }
+}
+
+/** hook28: the daily streak as of `date` (the title's flame). No save: no streak. */
+export function dailyStreak(date: string): StreakView {
+  const save = openDailySave();
+  try {
+    return streakView(save ? readRecord(save) : null, date);
+  } catch {
+    return streakView(null, date);
   }
 }
 
@@ -241,7 +254,11 @@ export function mountEnd(scene: BattleCore): void {
     scene.dailyCard = mountDailyCard(host, {
       result: day?.best ?? result,
       number: scene.daily.number,
-      streaks: record ? streaks(record, utcDateKey(new Date())) : null,
+      streaks: record ? streaks(record, utcDateKey(now())) : null,
+      // hook28: "come back tomorrow", with the streak and the wait, from the one clock.
+      comeback: record
+        ? { days: streakView(record, utcDateKey(now())).days, msToNext: msUntilNextSquall(now()) }
+        : null,
       attempts: day?.attempts ?? 1,
       // One closing line: the streak, the tries and what a replay does (critic, launch1).
       done: true,

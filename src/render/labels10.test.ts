@@ -103,6 +103,7 @@ const G5 = ['ggggg', 'ggggg', 'ggggg', 'ggggg', 'ggggg'];
 const DEATH_WORDS = [
   'SUNK!',
   'FELL!',
+  'OFF THE EDGE!',
   'ZAPPED!',
   'FROZEN!',
   'BLOWN AWAY!',
@@ -133,7 +134,7 @@ describe('label10: a death word names its cause (rules events)', () => {
     expect(deathWords(words)).toEqual(['BLOWN AWAY!']);
   });
 
-  it('a Gust push into a chasm: FELL!', () => {
+  it('a Gust push into a chasm: OFF THE EDGE! (the first of a battle: hook28; FELL! after)', () => {
     const s = start(
       ['ggcgg', 'ggggg', 'ggggg', 'ggggg', 'ggggg'],
       [
@@ -144,7 +145,7 @@ describe('label10: a death word names its cause (rules events)', () => {
     const { words, events } = play(s, [ab('osric', 'gust', 1, 0)]);
     const types = events.map((e) => e.type);
     expect(types).toContain('fall');
-    expect(deathWords(words)).toEqual(['FELL!']);
+    expect(deathWords(words)).toEqual(['OFF THE EDGE!']);
   });
 
   it('a Gust push into a rock that kills: SMASHED!, and no BUMP! beside it', () => {

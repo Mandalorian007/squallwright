@@ -79,9 +79,13 @@ for (const [width, height, name] of [
     const text = (await page.getByTestId('daily-share').textContent()) ?? '';
     expect(text.split('\n')[0]).toMatch(copyPattern('share.title', {}, { anchor: true }));
     await reachable(page, width, height);
-    // One closing message (launch1): no "come back tomorrow" beside "Play it again".
+    // One closing message (launch1), and since hook28 it is the streak's: the day count, what
+    // tomorrow makes it and what a missed day costs.
     await expect(card.locator('.swdc__streak')).toHaveCount(1);
-    await expect(card).not.toContainText(/come back tomorrow/i); // literal: an old line, gone from text.json
+    await expect(page.getByTestId('daily-comeback')).toHaveAttribute('data-days', '1');
+    await expect(page.getByTestId('daily-comeback')).toContainText(
+      copy('hook.streak.comeBack', { n: 2 }),
+    );
     await expect(page.locator('.sw-daily__note')).toHaveCount(0);
     await expect(page.getByTestId('daily-legend')).toBeVisible();
     // A squall is never saved into the run slot (PD-D5).

@@ -16,6 +16,7 @@ import type { Camera, Frame } from '@thunderclap-engine/engine/render';
 import { createAudio, type SwAudio } from '../audio';
 import { loadContent } from '../content';
 import { t } from '../content/copy';
+import { FLAME_CSS, flameSvg } from '../game/daily/flame';
 import type { SwCtx } from '../game/engine';
 import { FONT_BODY } from '../game/fonts';
 import { mountInstallChip } from '../game/install';
@@ -67,6 +68,22 @@ const CSS = `
 .sw-title__tick { color: ${P.lamp}; margin-right: 0.35em; }
 /* fix23a: played but not won: no tick, a plain retry mark in the button's own colour. */
 .sw-title__tick--lost { color: inherit; }
+/* hook28: the daily streak: a flame and the days, a pill on the Daily button's top corner. */
+.sw-btn.sw-title__daily--streak { position: relative; overflow: visible; }
+.sw-title__streak { position: absolute; top: -12px; right: 8px; z-index: 1; display: inline-flex;
+  align-items: center; gap: 3px; padding: 2px 8px 2px 5px; border-radius: 999px;
+  font-family: ${FONT_BODY}; font-weight: 800; font-size: 15px; line-height: 1.2; letter-spacing: 0;
+  color: #ffe9a8; background: #2a1a0c; border: 2px solid #060f12;
+  box-shadow: inset 0 0 0 1px rgba(255, 170, 60, 0.7), 0 2px 0 rgba(2, 8, 10, 0.7);
+  text-shadow: none; pointer-events: none; font-variant-numeric: tabular-nums; }
+.sw-title__streak .sw-flame { font-size: 16px; }
+.sw-title__streak[data-state='risk'] { color: #d8cdb0; background: #1c2528;
+  box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.45), 0 2px 0 rgba(2, 8, 10, 0.7); }
+.sw-title__streak[data-state='safe'] .sw-flame { animation: sw-flame-lick 1.6s ease-in-out infinite;
+  transform-origin: 50% 90%; }
+@keyframes sw-flame-lick { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(0.94, 1.1); } }
+@media (prefers-reduced-motion: reduce) { .sw-title__streak .sw-flame { animation: none; } }
+${FLAME_CSS}
 .sw-title__stars { margin-left: 0.5em; color: var(--sc-gold, ${P.lamp}); white-space: nowrap; }
 .sw-title__ask { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px;
   background: ${P.deepSea}; border: 2px solid ${P.moss}; border-radius: 3px; }
@@ -204,6 +221,12 @@ export interface TitleOptions {
   /** fix23a: today's best try was a win. Played but lost shows a retry mark, never the tick. */
   dailyWon?: boolean;
   dailyPlayedLabel?: string | null;
+  /**
+   * hook28: the daily streak (played days in a row), a flame and the count on the Daily button.
+   * `safe`: today is played, lit. `risk`: it reaches yesterday and today is not played; the
+   * flame is an ember and the line under the name says to play today. Absent or 0 days: nothing.
+   */
+  streak?: { days: number; state: 'none' | 'risk' | 'safe' } | null;
   /** "Replay the tutorial": forget the tutorial's progress, so the next run's first battle teaches. */
   onReplayTutorial?(): void;
   /**
@@ -274,8 +297,13 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       tag.className = 'sw-title__tag';
       // story21: after a won run, with none saved, the line nudges a new one.
       const nudge = opts.continueLabel == null ? (opts.nudge ?? null) : null;
-      tag.textContent = nudge ?? TAGLINE;
-      if (nudge) tag.dataset.testid = 'next-storm';
+      // hook28: a streak that ends tonight outranks both: it says so, and what to do.
+      const streak = opts.onDaily && opts.streak && opts.streak.days > 0 ? opts.streak : null;
+      const streakDays = streak ? t('hook.streak.days', { n: streak.days }) : '';
+      const atRisk = streak?.state === 'risk';
+      tag.textContent = atRisk ? t('hook.streak.risk', { days: streakDays }) : (nudge ?? TAGLINE);
+      if (atRisk) tag.dataset.testid = 'streak-risk';
+      else if (nudge) tag.dataset.testid = 'next-storm';
 
       const actions = doc.createElement('div');
       actions.className = 'sw-title__actions';
@@ -341,6 +369,24 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         dailyBtn.setAttribute(
           'aria-label',
           t(won ? 'title.playedToday' : 'title.playedNotWon', { label: words }),
+        );
+      }
+      if (dailyBtn && streak) {
+        // hook28: the flame and the day count ride the button's corner (no width taken from its
+        // words). The button's name says the streak and what keeps it.
+        const badge = doc.createElement('span');
+        badge.className = 'sw-title__streak';
+        badge.dataset.testid = 'title-streak';
+        badge.dataset.days = String(streak.days);
+        badge.dataset.state = streak.state;
+        badge.setAttribute('aria-hidden', 'true');
+        badge.append(flameSvg(doc), String(streak.days));
+        dailyBtn.classList.add('sw-title__daily--streak');
+        const said = dailyBtn.getAttribute('aria-label') ?? dailyBtn.textContent?.trim() ?? '';
+        dailyBtn.append(badge);
+        dailyBtn.setAttribute(
+          'aria-label',
+          `${said}. ${t(atRisk ? 'hook.streak.ariaRisk' : 'hook.streak.ariaSafe', { days: streakDays })}`,
         );
       }
       if (resume) {

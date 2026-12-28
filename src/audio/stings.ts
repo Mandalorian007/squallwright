@@ -5,7 +5,8 @@
  * (tests, the dev scenes) a sting does nothing.
  *
  * Names: `sting.kill`, `sting.combo`, `sting.saved`, `sting.star`, `sting.win`, `sting.rain`
- * (bank.ts), on the sfx bus. audiopass: the HUD's own moments ride the same bus to the ui bus:
+ * (bank.ts), on the sfx bus. hook28: `sting.gale` and `sting.shatter` (the first fall and the
+ * first shatter of a battle), `sting.best` (a replay's new best star). audiopass: the HUD's own moments ride the same bus to the ui bus:
  * `ui.ask` (End turn's first tap asks), `ui.warn` (an aimed hit would hurt a hero: the amber chip),
  * `ui.page` (a story line). Each plays on its bank sound's bus.
  */
@@ -17,6 +18,9 @@ export type StingName =
   | 'sting.star'
   | 'sting.win'
   | 'sting.rain'
+  | 'sting.gale'
+  | 'sting.shatter'
+  | 'sting.best'
   | 'ui.ask'
   | 'ui.warn'
   | 'ui.page';

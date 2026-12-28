@@ -469,7 +469,7 @@ describe('fx8 callouts', () => {
     expect(seen).toContain('ICE SHATTERS! +2');
   });
 
-  it('a unit blown off the edge calls FELL!, never SUNK!', () => {
+  it('a unit blown off the edge calls OFF THE EDGE! (the first of a battle: hook28), never SUNK!', () => {
     const { pb, juice, parent, beetle } = board();
     beetle.x = 3;
     beetle.y = 1;
@@ -495,7 +495,8 @@ describe('fx8 callouts', () => {
       juice.frame();
     }
     const seen = [...parent.querySelectorAll('.sw-pop > span')].map((e) => e.textContent);
-    expect(seen).toContain('FELL!');
+    expect(seen).toContain('OFF THE EDGE!');
+    expect(seen).not.toContain('FELL!');
     expect(seen).not.toContain('SUNK!');
   });
 });

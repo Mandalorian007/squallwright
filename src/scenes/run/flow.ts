@@ -36,6 +36,7 @@ import type {
 } from '../../rules/types';
 import { discordUi } from '../../stormwatch/ui';
 import { type IconName, iconSvg, weatherGlyph, wrightFace } from '../../ui/glyphs';
+import { type OneMoreView, oneMoreCard } from '../../ui/one-more';
 import { openSettings } from '../../ui/settings';
 import {
   bonusLine,
@@ -117,6 +118,12 @@ export interface RunFlowDeps {
     lit?: number;
     fresh?: number;
   } | null;
+  /**
+   * hook28: the one next step for the end screens (the cheapest star still to earn, a tap
+   * replays that battle). Absent or null: no card (nothing to replay, bots, situations).
+   */
+  oneMore?(): OneMoreView | null;
+  onOneMore?(mapId: string): void;
 }
 
 export type RunActionListener = (action: Action, events: GameEvent[], state: GameState) => void;
@@ -1009,6 +1016,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       dl.append(cell);
     }
     center.append(dl);
+    // hook28: the run is over; one concrete thing to do next, a tap away.
+    const more = deps.onOneMore ? deps.oneMore?.() : null;
+    if (more) {
+      const card = oneMoreCard(doc, more, (id) => deps.onOneMore?.(id));
+      card.dataset.after = '';
+      center.append(card);
+    }
     const buttons: HTMLElement[] = [];
     if (deps.onQuit) {
       const q = button('sw-run__ghost', t('flow.end.quit'), () => deps.onQuit?.());

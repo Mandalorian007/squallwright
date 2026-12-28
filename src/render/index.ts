@@ -1116,6 +1116,8 @@ export function createRender(ctx: SwCtx): BoardView {
       model.sync(b);
       overlays.dropGoal = dropGoalOf(b);
       syncModels(true);
+      // hook28: a battle's first turn, untouched: its signature moments are still to come.
+      if (b && b.turn <= 1 && (b.turnActions?.length ?? 0) === 0) playback.freshBattle();
       if (b) playback.synced(b.phase, (b.turnActions?.length ?? 0) === 0);
       // The preview was of the old state.
       overlays.diff.setState(state);

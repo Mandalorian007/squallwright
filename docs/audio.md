@@ -80,6 +80,9 @@ On top of its events, a group may add `sting.combo` (COMBO!) and `bump.thud` (a 
 | DIG STOPPED! / STUCK! NO DIG | `jam.stop`, `mired.squelch` | `cues.ts mired / attackSkipped` |
 | Result stars and win | `sting.win`, `sting.star` | `render/floaters.ts celebrate` |
 | Loss rain-out | `sting.rain` | `render/floaters.ts rainOut` |
+| First fall kill of a battle (hook28) | `sting.gale` | `render/playback.ts signature` |
+| First shatter of a battle (hook28) | `sting.shatter` | `render/playback.ts signature` |
+| New best star on a replay (hook28) | `sting.best` | `ui/battle-list.ts decorateReplayResult` |
 | Town (run health) takes a hit | `house.hit`, `glass.clink` | `cues.ts houseHit` |
 | Story card line | `ui.page` | `scenes/story.ts` |
 | Story stage music | `theme:region or title` | `scenes/story.ts` |
