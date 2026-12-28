@@ -2,7 +2,7 @@
 // faces the same storm on the same day wherever they are (docs/research/stormwatch.md). Only the
 // shell reads the clock: everything else takes a 'YYYY-MM-DD' key.
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 const KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** The first Daily Squall: squall #1. */

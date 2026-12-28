@@ -66,7 +66,7 @@ interface Pending {
    * 0 full hit; 1 flash + squash only (+ the kill's 30 ms); 2 a bare stop of `ms`; 3 a bare kick
    * of `ms` px; 4 (bossfeel15) a camera push-in of `ms` on tile `dir`.
    */
-  mode: 0 | 1 | 2 | 3 | 4;
+  mode: 0 | 1 | 2 | 3 | 4 | 5;
   ms: number;
   dir: { x: number; y: number };
 }
@@ -105,6 +105,15 @@ export function isBossUnit(u: { size: number; def: string }): boolean {
 // bossfeel15: the boss collapse 1.4 -> 1.0 s, so the whole set-piece (blow, fall, banner, on to
 // the reward) fits in about two seconds.
 export const DEATH = { sunk: 0.5, shatter: 0.05, blown: 0.7, boss: 1.0 } as const;
+/**
+ * hook28 (signature moments): the first Drowned the player sends over an edge or into a chasm in
+ * a battle, and the first frozen one the player shatters, each get a short slow-down (wall ms at
+ * `SIG_SLOW_K` speed), a camera push-in and their own sting. Once per battle each. Reduced
+ * motion keeps the word and the sound and drops the slow-down and the push.
+ */
+export const SIG_SLOW_MS = 460;
+export const SIG_SLOW_K = 0.28;
+export const SIG_PUSH_MS = 760;
 /** bossfeel15: the boss-fall camera push-in, ms (in, hold, then back). */
 const BOSS_PUSH_MS = 1300;
 /** bossfeel15: combo scaling: the extra stop per further kill in one action, ms, and its cap. */
@@ -210,6 +219,10 @@ export const JUICE_WORDS = {
   /** beat9: the small mark on each of them. */
   get safe(): string {
     return t('juice.safe');
+  },
+  /** hook28: the first Drowned of a battle the player sends over an edge. */
+  get overEdge(): string {
+    return t('hook.moment.overEdge');
   },
   /** feel27: the battle is won and the town stands: the gold ribbon. */
   get townSafe(): string {
@@ -449,6 +462,9 @@ export class Playback {
    * and its fall are often separate beats) and cleared when the queue settles (`synced`).
    */
   private readonly pushes = new Map<UnitId, Extract<GameEvent, { type: 'push' }>>();
+  /** hook28: this battle's signature moments already played (see `SIG_SLOW_MS`). */
+  private sigFall = false;
+  private sigShatter = false;
   /** feel27: Drowned whose death has played since the last sync (the finisher's count). */
   private readonly downed = new Set<UnitId>();
   private readonly landAt = new Map<UnitId, number>();
@@ -597,7 +613,7 @@ export class Playback {
    */
   private impactAt(
     t: number,
-    mode: 0 | 1 | 2 | 3,
+    mode: 0 | 1 | 2 | 3 | 5,
     unit: UnitView | null,
     dmg: number,
     kill: boolean,
@@ -638,9 +654,26 @@ export class Playback {
       s.dir = slot.dir;
     } else s.dir = null;
     if (this.reduced || mode === 3) return 0;
+    if (mode === 5) return (ms / 1000) * (1 - SIG_SLOW_K);
     if (mode === 2) return ms / 1000;
     if (mode === 1) return kill ? 0.03 : 0;
     return hitStopMs(s) / 1000;
+  }
+
+  /** hook28: a new battle: its signature moments are still to come. */
+  freshBattle(): void {
+    this.sigFall = false;
+    this.sigShatter = false;
+  }
+
+  /**
+   * hook28: play a signature moment at clock time `t` over tile (x, y): the slow-down, the
+   * push-in and the sting (`delay` seconds from now). Returns the wall time it adds, seconds.
+   */
+  private signature(name: 'sting.gale' | 'sting.shatter', t: number, x: number, y: number): number {
+    sting(name, Math.max(0, t - this.clock));
+    this.pushAt(t, x, y, SIG_PUSH_MS);
+    return this.impactAt(t, 5, null, 0, false, 'death', null, false, 0, 0, SIG_SLOW_MS);
   }
 
   /**
@@ -717,6 +750,10 @@ export class Playback {
     }
     if (p.mode === 4) {
       im.push(p.dir.x, p.dir.y, p.ms);
+      return;
+    }
+    if (p.mode === 5) {
+      im.slow(p.ms, SIG_SLOW_K);
       return;
     }
     // The blow's sound on the stop's first frame (audio7, feel7 D1); audio keeps wall time. A
@@ -1076,6 +1113,25 @@ export class Playback {
             if (e.mods.includes('shatter') && !kill)
               j.pop('shatter', JUICE_WORDS.shatter, cx, cy, headOf(u) * 1.3, dt0 + 0.05);
           }
+          // hook28: the player's first shatter of the battle, when the Drowned lives through it
+          // (a kill's is on its death, above).
+          if (
+            e.amount > 0 &&
+            !kill &&
+            this.mine &&
+            u.side === 'drowned' &&
+            !isBossUnit(u) &&
+            e.mods.includes('shatter') &&
+            !this.sigShatter
+          ) {
+            this.sigShatter = true;
+            hold += this.signature(
+              'sting.shatter',
+              land,
+              e.at.x + (u.size - 1) / 2,
+              e.at.y + (u.size - 1) / 2,
+            );
+          }
           break;
         }
         case 'death': {
@@ -1127,6 +1183,32 @@ export class Playback {
                 BOSS_KICK_PX,
               );
             }
+          }
+          // hook28: the player's first fall kill of the battle: slow motion as it tips over the
+          // lip, the camera in on it, and the gale's own sting.
+          let sigFall = false;
+          if (e.side === 'drowned' && this.mine && !boss && this.fell.has(u.id) && !this.sigFall) {
+            const fp = this.fallPop.get(u.id);
+            if (fp) {
+              this.sigFall = true;
+              sigFall = true;
+              hold += this.signature('sting.gale', fp.t - DEATH.blown * 0.4, fp.x, fp.y);
+            }
+          } else if (
+            e.side === 'drowned' &&
+            this.mine &&
+            !boss &&
+            this.shattered.has(u.id) &&
+            !this.sigShatter
+          ) {
+            // hook28: the player's first shatter of the battle (here, one that kills).
+            this.sigShatter = true;
+            hold += this.signature(
+              'sting.shatter',
+              a.start,
+              e.at.x + (u.size - 1) / 2,
+              e.at.y + (u.size - 1) / 2,
+            );
           }
           if (e.side === 'drowned') {
             this.actionKills++;
@@ -1215,7 +1297,15 @@ export class Playback {
               if (fall) {
                 // fx8: blown off: FELL! where it meets the sea, as it splashes.
                 dt0 = fall.t - this.clock;
-                j.pop('fell', JUICE_WORDS.fell, fall.x, fall.y, 0.3, dt0);
+                // hook28: the first one of the battle the player sends over says so.
+                j.pop(
+                  'fell',
+                  sigFall ? JUICE_WORDS.overEdge : JUICE_WORDS.fell,
+                  fall.x,
+                  fall.y,
+                  0.3,
+                  dt0,
+                );
               } else if (boss) {
                 // bossfeel15: a boss's fall says its name in the set-piece banner (HUD), not a
                 // word over its sinking body.

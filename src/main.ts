@@ -52,6 +52,7 @@ import {
   withRunStars,
 } from './game/battles';
 import { clampPassRects, guardDevice, quietWarmDraws, showUnsupported } from './game/boot';
+import { now } from './game/clock';
 import { createController, discard, resume, takeLostSave, writeSave } from './game/controller';
 import { createCrashGuard, exposeCrashProbe, isChunkLoadError } from './game/crash';
 import { dailySetup, squallNumber, utcDateKey } from './game/daily';
@@ -60,6 +61,7 @@ import { engineOptions, GAME_TITLE, type SwCtx } from './game/engine';
 import { noteBattleWon, watchInstall } from './game/install';
 import { keepSaved } from './game/mobile';
 import { registerOffline } from './game/offline/register';
+import { pickOneMore } from './game/one-more';
 import {
   battleEnds,
   bestDailyStreak,
@@ -102,6 +104,7 @@ import {
   type BattleProbe,
   createBattleScene,
   dailyPlayed,
+  dailyStreak,
   dailyWon,
   openTutorialStore,
   savedRunLabel,
@@ -120,6 +123,7 @@ import {
 } from './stormwatch';
 import { installDiscordUi } from './stormwatch/ui';
 import { decorateReplayResult, LEVELS_FALLBACK, openBattleList } from './ui/battle-list';
+import { type OneMoreView, oneMoreView } from './ui/one-more';
 import { LIFETIME_FALLBACK, openRecordsPage, type UnlocksSection } from './ui/records-page';
 import { openDifficultyPicker } from './ui/settings';
 import { noteStoryWin, openStoryStore, storyWins } from './ui/story-card';
@@ -274,6 +278,13 @@ async function main(root: HTMLElement): Promise<void> {
       ? upgradeName(u.upgrade)
       : t('unlocks.schemeName', { name: schemeName(u.scheme ?? '') });
     return { got, need: u.stars, name, pips: m.pips, lit: m.lit, fresh: m.fresh };
+  };
+  /** hook28: the one next step (the cheapest star still to earn), for a run's end and Battles. */
+  const oneMore = (skip?: MapId | null): OneMoreView | null => {
+    if (bot || routes.situation) return null;
+    const list = battleList(loadContent(), loadBattles(battlesSave()));
+    const pick = pickOneMore(list, skip);
+    return pick ? oneMoreView(pick, unlockNext(), listTotal(list)) : null;
   };
   /** "New: …" for each unlock crossed and not yet revealed, then marked seen. */
   const revealUnlocks = (delay: number) => {
@@ -484,6 +495,8 @@ async function main(root: HTMLElement): Promise<void> {
         onNewRun: () => void pickThenNewRun(),
         onQuit: () => void toTitle(),
         ...(bot ? {} : { unlockNext }),
+        oneMore: () => oneMore(),
+        onOneMore: (id) => void replayBattle(id),
       }),
       'run',
     );
@@ -567,7 +580,9 @@ async function main(root: HTMLElement): Promise<void> {
     // Dev runs (situations, bots) never offer to continue the player's save.
     const label = routes.situation || bot ? null : savedRunLabel();
     // The Daily Squall turns over at 00:00 UTC (PD-D1); the title reads the clock as it opens.
-    const today = utcDateKey(new Date());
+    const today = utcDateKey(now());
+    // hook28: the daily streak for the flame on the Daily button.
+    const streak = bot || routes.situation ? null : dailyStreak(today);
     // "Replay the tutorial" only for a player who has met it (onboard1): to a first-timer it
     // offers to repeat something they have never seen.
     const tutStore = openTutorialStore();
@@ -594,6 +609,7 @@ async function main(root: HTMLElement): Promise<void> {
         dailyLabel: `${loadContent().text.daily.title} #${squallNumber(today)}`,
         dailyPlayed: dailyPlayed(today),
         dailyWon: dailyWon(today),
+        streak,
         dailyPlayedLabel: t('title.replayDaily', { n: squallNumber(today) }),
         ...(total.got > 0
           ? {
@@ -607,6 +623,7 @@ async function main(root: HTMLElement): Promise<void> {
                     list,
                     total,
                     words,
+                    oneMore: oneMore(),
                     onPick: (id) => void replayBattle(id),
                     instant: !!o?.instant,
                   }),

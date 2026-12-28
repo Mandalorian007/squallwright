@@ -15,8 +15,10 @@ import {
   shareResult,
   shareSheetAvailable,
 } from '../share';
+import { FLAME_CSS, flameSvg } from './flame';
 import { type DailyResult, type Streaks, starsOfResult } from './record';
 import { type CopyOutcome, SHARE_LEGEND, shareText } from './share';
+import { waitParts } from './streak';
 
 /** The HUD's glass button (ui/carnival `.sw-hb`), from the one token file. */
 const GLASS_BTN = 'linear-gradient(180deg, rgba(50, 76, 82, 0.94) 0%, rgba(28, 46, 51, 0.94) 100%)';
@@ -60,7 +62,15 @@ const CSS = `
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }
 .swdc__legend > span { white-space: nowrap; }
-`;
+/* hook28: "come back tomorrow". The streak, lit, then what is at stake and when. */
+.swdc__streak--hook { line-height: 1.4; }
+.swdc__streak--hook > b { display: inline-flex; align-items: center; gap: 5px; margin-right: 6px;
+  padding: 2px 9px 2px 6px; border-radius: 999px; background: rgba(6, 15, 18, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(255, 200, 61, 0.45); font-size: 14px; font-weight: 800;
+  color: var(--sc-gold, ${P.lamp}); white-space: nowrap; }
+.swdc__streak--hook > b .sw-flame { font-size: 16px; }
+.swdc__streak--hook > strong { color: ${P.bone}; font-weight: 700; }
+${FLAME_CSS}`;
 
 const STYLE_ID = 'sw-daily-card';
 
@@ -77,6 +87,12 @@ export interface DailyCardOptions {
   action?: { label: string; run: () => void } | null;
   /** End the closing line with `text.daily.done` (the battle's result card does). */
   done?: boolean;
+  /**
+   * hook28: the day is played and the streak is alive. The closing line becomes "come back
+   * tomorrow": the streak (`days`, 1 or more), what tomorrow makes it, what a missed day costs
+   * and how long until the next squall (`msToNext`, from the caller's clock).
+   */
+  comeback?: { days: number; msToNext: number } | null;
   /** Injected for tests: the clipboard step (the fallback when there is no share sheet). */
   copy?: (text: string) => Promise<CopyOutcome>;
   /** Injected for tests: the whole share step (sheet, else copy). */
@@ -246,8 +262,31 @@ export function mountDailyCard(parent: HTMLElement, opts: DailyCardOptions): Dai
 
   // The line follows the day's best try: a later win on the same day makes it a won day.
   const won = opts.dayWon ?? r.won;
-  const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false, won);
-  if (streak) add(el, 'p', 'swdc__streak', streak);
+  const back = opts.comeback && opts.comeback.days >= 1 ? opts.comeback : null;
+  if (back) {
+    const p = add(el, 'p', 'swdc__streak swdc__streak--hook');
+    p.dataset.testid = 'daily-comeback';
+    p.dataset.days = String(back.days);
+    p.dataset.state = 'safe';
+    const days = t('hook.streak.days', { n: back.days });
+    const b = add(p, 'b', '');
+    b.dataset.state = 'safe';
+    b.append(flameSvg(doc), t('hook.streak.title', { days }));
+    add(p, 'strong', '', t('hook.streak.comeBack', { n: back.days + 1 }));
+    const tail: string[] = [
+      t('hook.streak.stake'),
+      t('hook.streak.nextIn', waitParts(back.msToNext)),
+    ];
+    // A lost day still counts as played (PD-D); the line says it is not won (fix23a).
+    if (!won) tail.push(t('hook.streak.notWon'));
+    else if ((opts.streaks?.won ?? 0) >= 2) tail.push(count(w.streak.won, opts.streaks?.won ?? 0));
+    const tries = streakLine(w, null, opts.attempts ?? 1);
+    if (tries) tail.push(tries);
+    p.append(` ${tail.join(' ')}`);
+  } else {
+    const streak = streakLine(w, opts.streaks, opts.attempts ?? 1, opts.done ?? false, won);
+    if (streak) add(el, 'p', 'swdc__streak', streak);
+  }
 
   parent.append(el);
   return {

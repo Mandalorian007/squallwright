@@ -9,14 +9,17 @@
  *
  * Copy: text.json `levels` (`LEVELS_FALLBACK` if a pack has none). Pure DOM; no state of its own.
  */
+import { sting } from '../audio/stings';
 import { t } from '../content/copy';
 import type { LevelsText } from '../content/types';
+import { prefersReducedMotion } from '../game/a11y/motion';
 import type { ListBattle, ListRegion } from '../game/battles';
 import { bonusCount } from '../rules/bonus';
 import { battleGoals, type GoalId } from '../rules/goals';
 import type { BattleState, BonusDef } from '../rules/types';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
+import { type OneMoreView, oneMoreCard } from './one-more';
 import { bonusLine } from './words';
 
 /** The shipped words (text.json `levels`), for a pack that has none. */
@@ -35,6 +38,9 @@ export const LEVELS_FALLBACK: LevelsText = {
   done: t('levels.done'),
   stars: t('levels.stars'),
 };
+
+/** hook28: seconds after the result opens that "New best!" pops (the others have landed). */
+export const NEW_BEST_DELAY = 1.25;
 
 const CSS = `
 .tc-panel:has(> .sw-levels), .tc-panel:has(.sw-levels) { ${TOKENS}
@@ -114,6 +120,30 @@ button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline
 .sw-replay-bonus[data-met] { color: var(--sc-gold); }
 .sw-replay-unlock { margin: 0; text-align: center; font-weight: 700; font-size: 16px; color: var(--sc-soft); }
 .sw-replay-best__new { color: var(--sc-ink); background: var(--sc-gold-bg); padding: 2px 8px; border-radius: 8px; }
+/* hook28: a replay that earns a star the record did not hold. The new star waits as an outline
+   while the others pop, then lands on its own with a flash (never past its box: polish14), and
+   "New best! +1 ★" pops with it. Reduced motion: the words and the lit star, no motion. */
+.sw-result[data-newbest] .sw-result__star[data-new] { animation: sw-newbest-star 1.5s ease-out ${NEW_BEST_DELAY - 0.6}s both; }
+.sw-result[data-newbest] .sw-result__star[data-new] ~ .sw-result__star[data-new] { animation-delay: ${NEW_BEST_DELAY - 0.3}s; }
+@keyframes sw-newbest-star {
+  0%, 38% { color: rgba(185, 205, 202, 0.22); filter: none; transform: scale(0.8); }
+  44% { color: var(--sc-gold); filter: brightness(2.3) drop-shadow(0 0 28px rgba(255, 236, 170, 1)); transform: scale(1) rotate(8deg); }
+  58% { transform: scale(0.88) rotate(-4deg); filter: brightness(1.5) drop-shadow(0 0 22px rgba(255, 236, 170, 0.95)); }
+  72% { transform: scale(1); }
+  100% { color: var(--sc-gold); filter: drop-shadow(0 0 12px rgba(243, 227, 189, 0.6)); transform: none; }
+}
+.sw-replay-best[data-newbest] .sw-replay-best__new { font-size: 19px; padding: 3px 11px; border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--sc-line, #060f12), 0 3px 0 rgba(2, 8, 10, 0.7);
+  animation: sw-newbest-pill 0.9s cubic-bezier(.2, .9, .3, 1) ${NEW_BEST_DELAY}s both; }
+@keyframes sw-newbest-pill {
+  0% { opacity: 0; transform: scale(0.5) rotate(-6deg); }
+  45% { opacity: 1; transform: scale(1) rotate(2deg); filter: brightness(1.35); }
+  70% { transform: scale(0.94) rotate(0deg); filter: none; }
+  100% { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-result[data-newbest] .sw-result__star[data-new], .sw-replay-best[data-newbest] .sw-replay-best__new { animation: none; }
+}
 `;
 
 /** The list's sheet (records21's Records page shares its card, heading and buttons). */
@@ -156,6 +186,8 @@ export interface BattleListOptions {
   /** A won battle was picked: replay it. */
   onPick(mapId: string): void;
   onDone(): void;
+  /** hook28: the one next step (the cheapest star still to earn), a card over the list. */
+  oneMore?: OneMoreView | null;
 }
 
 /** The list's panel content (the caller puts it on the panel stack). */
@@ -225,7 +257,10 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
   done.addEventListener('click', () => opts.onDone());
   const foot = mk(doc, 'div', 'sw-levels__foot');
   foot.append(done);
-  root.append(top, note, list, foot);
+  root.append(top, note);
+  // hook28: one concrete next step, with its own button, before the long list.
+  if (any && opts.oneMore) root.append(oneMoreCard(doc, opts.oneMore, (id) => opts.onPick(id)));
+  root.append(list, foot);
   return root;
 }
 
@@ -300,7 +335,7 @@ const starWord = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
  */
 export function decorateReplayResult(
   doc: Document,
-  note: { best: number; improved: boolean } | null,
+  note: { best: number; improved: boolean; before?: number } | null,
   words: LevelsText = LEVELS_FALLBACK,
   battle: BattleState | null = null,
   unlock: { got: number; need: number; name: string } | null = null,
@@ -332,7 +367,28 @@ export function decorateReplayResult(
       mk(doc, 'span', 'sw-replay-best__stars', starWord(note.best)),
     );
     line.setAttribute('aria-label', t('words.stars.bestAria', { best: words.best, n: note.best }));
-    if (note.improved) line.append(mk(doc, 'span', 'sw-replay-best__new', words.newBest));
+    if (note.improved) {
+      // hook28: a star the record did not hold lands later and louder, with its own sound.
+      const before = note.before ?? 0;
+      const gain = note.best - before;
+      const fresh = before > 0 && gain > 0;
+      const pill = mk(
+        doc,
+        'span',
+        'sw-replay-best__new',
+        fresh ? `${words.newBest} ${t('hook.newBest.gain', { n: gain })}` : words.newBest,
+      );
+      pill.dataset.testid = 'new-best';
+      line.append(pill);
+      if (fresh) {
+        pill.dataset.gain = String(gain);
+        line.dataset.newbest = '';
+        panel.dataset.newbest = String(gain);
+        const stars = panel.querySelectorAll<HTMLElement>('.sw-result__star');
+        for (let i = before; i < note.best && i < stars.length; i++) stars[i]!.dataset.new = '';
+        sting('sting.best', prefersReducedMotion() ? 0.3 : NEW_BEST_DELAY - 0.6 + 1.5 * 0.42);
+      }
+    }
     const title = panel.querySelector('.sw-panel__title');
     if (title) title.after(line);
     else panel.prepend(line);

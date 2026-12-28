@@ -1865,5 +1865,32 @@
     "theirTurn": "Mueven los Ahogados",
     "heroDown": "{name} CAE",
     "falls": "¡CAE!"
+  },
+  "hook": {
+    "streak": {
+      "days": "{n, plural, one {# día} other {# días}}",
+      "title": "Racha diaria: {days}",
+      "comeBack": "Vuelve mañana para llegar a {n}.",
+      "notWon": "Hoy aún no está ganado. Puedes repetirlo.",
+      "stake": "Si faltas un día, empieza de cero.",
+      "nextIn": "Próxima tormenta en {h} h {m} min.",
+      "risk": "Tu racha diaria va en {days}. Juega hoy para no perderla.",
+      "ariaRisk": "Racha diaria: {days}. Juega hoy o empieza de cero.",
+      "ariaSafe": "Racha diaria: {days}. A salvo por hoy. Vuelve mañana."
+    },
+    "oneMore": {
+      "kicker": "¿Una más?",
+      "toUnlock": "{n} \u2605 para desbloquear {name}",
+      "allUnlocked": "{got} de {of} \u2605",
+      "replay": "Repetir {map}",
+      "goal": "\u2605 {goal}",
+      "any": "Otra \u2605 por ganar"
+    },
+    "newBest": {
+      "gain": "+{n} \u2605"
+    },
+    "moment": {
+      "overEdge": "¡AL VACÍO!"
+    }
   }
 }

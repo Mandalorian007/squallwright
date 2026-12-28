@@ -21,6 +21,9 @@
  *                                  the larger, they never sum.
  *   impact.flash(unit, colour, ms?) Flash a unit: 'white' | 'hurt' | 'rime' | [r, g, b] linear.
  *   impact.squash(unit): void      The 180 ms squash-and-stretch on a unit's root.
+ *   impact.slow(ms, k?): void      hook28: run the board and fx clocks at `k` speed (default 0.3)
+ *                                  for `ms` of wall time (a signature moment). Never stacks:
+ *                                  the longer one wins.
  *   impact.held(dt): number        The dt a layer should advance this frame (0 during a stop):
  *                                  the fx layer passes its dt through this, so sparks freeze too.
  *   impact.frozen: boolean         A hit-stop is holding right now.
@@ -75,6 +78,9 @@ export interface ImpactTarget {
 
 /** The most hit-stop held at once, seconds (a five-kill chain doesn't stall). */
 export const MAX_HOLD = 0.25;
+/** hook28: a slow-down's default speed, and the longest one may run, wall seconds. */
+export const SLOW_K = 0.3;
+export const MAX_SLOW = 0.6;
 /** hurl12: a storm-wall slam's stop, ms, and its kick, CSS px (above a boss's fall, 14). */
 export const WALL_STOP = 140;
 export const WALL_KICK = 16;
@@ -152,6 +158,9 @@ export class Impact {
   private hold = 0;
   /** Held this frame (since `frame()`), seconds. */
   private heldNow = 0;
+  /** hook28: wall seconds of slow motion left, and the speed the clocks run at meanwhile. */
+  private slowLeft = 0;
+  private slowK = 1;
   private readonly dir = { x: 0, y: 0 };
 
   bind(t: ImpactTarget | null): void {
@@ -167,6 +176,7 @@ export class Impact {
   reset(): void {
     this.hold = 0;
     this.heldNow = 0;
+    this.slowLeft = 0;
   }
 
   get frozen(): boolean {
@@ -181,6 +191,21 @@ export class Impact {
   stop(ms: number): void {
     if (this.reduced || !(ms > 0)) return;
     this.hold = Math.min(MAX_HOLD, this.hold + ms / 1000);
+  }
+
+  /**
+   * hook28: slow the board and fx clocks to `k` of their speed for `ms` of wall time. No
+   * allocation; nothing under reduced motion. A second call while one runs keeps the longer.
+   */
+  slow(ms: number, k = SLOW_K): void {
+    if (this.reduced || !(ms > 0)) return;
+    this.slowLeft = Math.min(MAX_SLOW, Math.max(this.slowLeft, ms / 1000));
+    this.slowK = Math.min(1, Math.max(0.05, k));
+  }
+
+  /** hook28: a slow-down is running. */
+  get slowed(): boolean {
+    return this.slowLeft > 0;
   }
 
   kick(dx: number, dy: number, px: number, ms = 160): void {
@@ -236,11 +261,22 @@ export class Impact {
 
   /** Consume up to `dt` of the stop: returns what is left to advance (the board's clock). */
   consume(dt: number): number {
-    if (this.hold <= 0 || dt <= 0) return dt;
-    const h = Math.min(this.hold, dt);
-    this.hold -= h;
-    this.heldNow += h;
-    return dt - h;
+    if (dt <= 0) return dt;
+    if (this.hold > 0) {
+      const h = Math.min(this.hold, dt);
+      this.hold -= h;
+      this.heldNow += h;
+      dt -= h;
+    }
+    // hook28: slow motion: of the time left, only `slowK` of the slowed part advances.
+    if (this.slowLeft > 0 && dt > 0) {
+      const s = Math.min(this.slowLeft, dt);
+      this.slowLeft -= s;
+      const lost = s * (1 - this.slowK);
+      this.heldNow += lost;
+      dt -= lost;
+    }
+    return dt;
   }
 
   /** The dt another layer (fx) should advance this frame: the board's, less what was held. */

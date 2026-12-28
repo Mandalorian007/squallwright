@@ -1881,5 +1881,32 @@
     "theirTurn": "The Drowned move",
     "heroDown": "{name} DOWN",
     "falls": "FALLS!"
+  },
+  "hook": {
+    "streak": {
+      "days": "{n, plural, one {# day} other {# days}}",
+      "title": "Daily streak: {days}",
+      "comeBack": "Come back tomorrow to make it {n}.",
+      "notWon": "Today is not won yet. You can play it again.",
+      "stake": "Miss a day and it starts over.",
+      "nextIn": "Next storm in {h} h {m} min.",
+      "risk": "Your daily streak is at {days}. Play today to keep it.",
+      "ariaRisk": "Daily streak: {days}. Play today or it starts over.",
+      "ariaSafe": "Daily streak: {days}. Safe for today. Come back tomorrow."
+    },
+    "oneMore": {
+      "kicker": "One more?",
+      "toUnlock": "{n} \u2605 to unlock {name}",
+      "allUnlocked": "{got} of {of} \u2605",
+      "replay": "Replay {map}",
+      "goal": "\u2605 {goal}",
+      "any": "One more \u2605 to earn"
+    },
+    "newBest": {
+      "gain": "+{n} \u2605"
+    },
+    "moment": {
+      "overEdge": "OFF THE EDGE!"
+    }
   }
 }

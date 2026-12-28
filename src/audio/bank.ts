@@ -1611,6 +1611,64 @@ const stings = {
     0,
     1,
   ),
+  /**
+   * hook28: Gust's signature (the first Drowned of a battle sent over an edge): a long wind
+   * whoosh that falls away, a low drop under it, and two airy bells a fifth apart.
+   */
+  'sting.gale': sfx(
+    oneShot(
+      [
+        noise('pink', 181, swell(0.12, 0.7), { filter: bp(900, 0.9, 2600), gain: 0.55 }),
+        noise('white', 182, swell(0.2, 0.5), { filter: hp(3800), gain: 0.2, start: 0.05 }),
+        tone('sine', 420, hit(0.6), { freqEnd: 70, glide: 0.55, gain: 0.5 }),
+        bell(hz(69), 0.9, { ratio: 2, index: 0.6, gain: 0.35, start: 0.08, pan: -0.2 }),
+        bell(hz(76), 1.1, { ratio: 2, index: 0.5, gain: 0.35, start: 0.2, pan: 0.2 }),
+      ],
+      0.6,
+    ),
+    0,
+    1,
+  ),
+  /**
+   * hook28: Rime's signature (the first frozen Drowned of a battle shattered): a crack, then a
+   * bright falling scatter of glassy bells, like ice raining down.
+   */
+  'sting.shatter': sfx(
+    oneShot(
+      [
+        noise('white', 183, hit(0.06), { filter: hp(3000), gain: 0.5 }),
+        tone('sine', 220, hit(0.12), { freqEnd: 80, glide: 0.08, gain: 0.6 }),
+        ...[100, 96, 93, 88, 84].map((m, i) =>
+          bell(hz(m), 0.5, {
+            ratio: 3.5,
+            index: 1.5,
+            gain: 0.3,
+            start: 0.05 + i * 0.07,
+            pan: (i - 2) * 0.3,
+          }),
+        ),
+        noise('white', 184, swell(0.1, 0.5), { filter: hp(6000), gain: 0.2, start: 0.1 }),
+      ],
+      0.6,
+    ),
+    0,
+    1,
+  ),
+  /** hook28: a new best star on a replay: a rising fourth-and-octave fanfare, brighter than a star's ding. */
+  'sting.best': sfx(
+    oneShot(
+      [
+        tone('sine', 110, hit(0.2), { freqEnd: 60, glide: 0.12, gain: 0.6 }),
+        ...[81, 86, 93].map((m, i) =>
+          bell(hz(m), 0.9, { ratio: 2, index: 1.1, gain: 0.42, start: i * 0.09 }),
+        ),
+        noise('white', 185, swell(0.2, 0.5), { filter: hp(5500), gain: 0.22, start: 0.27 }),
+      ],
+      0.6,
+    ),
+    0,
+    1,
+  ),
   /** A loss: soft rain and a gentle falling pair, not a defeat horn. */
   'sting.rain': sfx(
     oneShot(

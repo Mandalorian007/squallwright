@@ -149,6 +149,18 @@ export const UI_CUES: Readonly<Record<string, Coverage & { where: string }>> = {
     sounds: ['sting.win', 'sting.star'],
   },
   'Loss rain-out': { where: 'render/floaters.ts rainOut', sounds: ['sting.rain'] },
+  'First fall kill of a battle (hook28)': {
+    where: 'render/playback.ts signature',
+    sounds: ['sting.gale'],
+  },
+  'First shatter of a battle (hook28)': {
+    where: 'render/playback.ts signature',
+    sounds: ['sting.shatter'],
+  },
+  'New best star on a replay (hook28)': {
+    where: 'ui/battle-list.ts decorateReplayResult',
+    sounds: ['sting.best'],
+  },
   'Town (run health) takes a hit': {
     where: 'cues.ts houseHit',
     sounds: ['house.hit', 'glass.clink'],
