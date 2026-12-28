@@ -188,6 +188,25 @@ const CARNIVAL_TITLE = `
   .sw-title .sw-disc-entry__why { white-space: normal; font-size: 12px; }
   /* settings20: How to play and Settings stack in the corner, clear of the Link Discord line. */
   .sw-title__corner { flex-direction: column; align-items: flex-start; }
+  /* fit34 (panel23i-b, 667x375 at Larger text): "Cómo se juega" and "Ajustes" grew to 172 px and
+     lay over New run and the "Start over?" box, and the name was cut at the top. The corner now
+     keeps to the gutter the button column leaves (its labels wrap inside it), the name and the
+     tagline take less height, and while "Start over?" asks, the rows under it step aside. */
+  .sw-screen.sw-title { --sw-title-col: min(380px, calc(100vw - 238px)); gap: 6px;
+    padding-top: max(8px, var(--sw-safe-top)); padding-bottom: max(8px, var(--sw-safe-bottom)); }
+  .sw-title__actions { width: min(100%, var(--sw-title-col)); }
+  .sw-title__name { font-size: clamp(40px, 13vmin, 60px); }
+  :root[data-sw-text] .sw-title__tag { --tc-text-scale: 1.1; }
+  .sw-title__corner { right: auto; flex-wrap: nowrap; row-gap: 2px;
+    max-width: calc((100vw - var(--sw-title-col)) / 2 - 8px - max(clamp(4px, 1.2vmin, 14px), var(--sw-safe-left))); }
+  .sw-title__corner > .sw-title__link { max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+    line-height: 1.1; text-align: left; }
+}
+/* fit34: on a short screen (360x640 too: there Battles slid under "How to play") the rows under
+   "Start over?" step aside while it asks, so the question and its two answers have the room. */
+@media (max-height: 700px) {
+  .sw-title__actions:has(> .sw-title__ask) > .sw-title__pair,
+  .sw-title__actions:has(> .sw-title__ask) > .sw-title__discord { display: none; }
 }
 /* flow15 (panel: Discord outweighed Start and Daily): one primary CTA. Link Discord is a quiet
    line under the buttons, no rim and no fill: still a real 44 px target, never greyed out. */
@@ -201,6 +220,9 @@ const CARNIVAL_TITLE = `
 /* How to play: a small glass chip, so the way to learn reads as a button, below Daily in weight. */
 .sw-title__corner > [data-testid='how-to-play'], .sw-title__corner > [data-testid='title-settings'] { min-height: 44px; padding: 0 16px; border-radius: 22px;
   background: var(--sc-glass); border: 2px solid var(--sc-line); text-decoration: none; font-weight: 700; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .sw-title__corner > [data-testid='how-to-play'], .sw-title__corner > [data-testid='title-settings'] { padding: 3px 12px; }
+}
 .sw-title .sw-disc-entry[data-linked] .sw-disc-entry__name { color: var(--sc-soft); }
 `;
 

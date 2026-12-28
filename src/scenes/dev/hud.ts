@@ -194,7 +194,9 @@ export default function createHudDevScene(
         svg.append(line);
       }
     }
-    devBtn.style.left = `${r.x + 6}px`;
+    // fit34: at the head of the free space, just right of its middle. On the left it lay over the
+    // help line on a phone on its side; Sound and Pause have the right.
+    devBtn.style.left = `${r.x + r.width / 2 + 20}px`;
     devBtn.style.top = `${r.y + 6}px`;
   }
 

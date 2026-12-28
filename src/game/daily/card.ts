@@ -36,11 +36,14 @@ const CSS = `
 .swdc__title { margin: 2px 0 10px; font-family: var(--sw-font-display, sans-serif); font-size: 30px;
   line-height: 1; letter-spacing: 0.03em; text-transform: uppercase; color: ${P.whitewash}; }
 .swdc__title[data-won='true'] { color: ${P.lamp}; }
-.swdc__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 12px; }
+/* fit34: three tiles as wide as their words while there is room; in a narrow card with a long
+   label ("CASAS A SALVO" at Larger text) the label wraps and the row never leaves the card. */
+.swdc__stats { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: 6px; margin: 0 0 12px; }
 .swdc__stat { background: rgba(6, 15, 18, 0.45); border-radius: 10px; padding: 6px 8px; }
 .swdc__stat b { display: block; font-family: var(--sw-font-display, sans-serif); font-size: 22px;
   color: ${P.whitewash}; font-weight: 600; }
-.swdc__stat span { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+.swdc__stat span { display: block; font-size: 11px; line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase;
+  overflow-wrap: break-word;
   color: rgba(221, 210, 179, 0.72); }
 .swdc__share { margin: 0 0 10px; padding: 8px 10px; background: rgba(6, 15, 18, 0.45); border-radius: 10px;
   font: 13px/1.45 var(--sw-font-body, sans-serif); white-space: pre-wrap; user-select: text;
@@ -63,7 +66,9 @@ const CSS = `
 .swdc__note { font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__streak { margin: 10px 0 0; font-size: 13px; color: rgba(221, 210, 179, 0.72); }
 .swdc__legend { margin: -4px 0 10px; font-size: 12px; line-height: 1.35; color: rgba(221, 210, 179, 0.72); }
-.swdc__legend > span { white-space: nowrap; }
+/* fit34: each entry stays whole on its line, and wraps inside only when the card is narrower
+   than the entry (before, a long one ran off the card's side). */
+.swdc__legend > span { display: inline-block; max-width: 100%; vertical-align: top; }
 /* hook28: "come back tomorrow". The streak, lit, then what is at stake and when. */
 .swdc__streak--hook { line-height: 1.4; }
 .swdc__keep { display: inline-block; max-width: 100%; }

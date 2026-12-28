@@ -779,6 +779,13 @@ const SCREENS5 = `
   :root[data-sw-text] .sw-run__win { padding-top: 4px; padding-bottom: 6px; }
   :root[data-sw-text] .sw-run__win > .sw-run__eyebrow { display: none; }
   :root[data-sw-text] .sw-run__extra { white-space: normal; }
+  /* fit34 (panel23i-b): the Spanish 2★ card ("Dos estrellas. La próxima vez: ...") stood 300 px
+     in the 232 the screen leaves it. Its counts (town, heroes, Drowned beaten) and the road keep
+     their Normal size, so the counts share one row; the lines a player reads keep Larger. */
+  :root[data-sw-text] .sw-run__tail, :root[data-sw-text] .sw-run__road { --tc-text-scale: 1; }
+  :root[data-sw-text] .sw-run__road { padding-top: 2px; padding-bottom: 2px; }
+  /* The foot's empty line still took a row gap over Continue. */
+  .sw-run__foot > .sw-run__next:empty { display: none; }
 }
 /* fix26b: a short portrait phone (360x640) at Larger text: the card sheds its eyebrow and its
    stars shrink a little, so Continue stays on screen. */
@@ -798,8 +805,10 @@ const SCREENS5 = `
 }
 /* polish32 (panel23h-b #1): whatever a card holds, its button is never off screen. On a short
    upright phone the card's row may shrink below its content and scroll inside (it was overflow
-   hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it. */
-@media (orientation: portrait) and (max-height: 700px) {
+   hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it.
+   fit34 (panel23i-b: CONTINUAR cut by 9 px at 667x375, Larger text, Spanish): the same on a phone
+   on its side, where the whole screen used to scroll and took the button with it. */
+@media (orientation: portrait) and (max-height: 700px), (orientation: landscape) and (max-height: 460px) {
   .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
     grid-template-rows: auto minmax(0, 1fr) auto 0; }
   .sw-run[data-screen='reward'] .sw-run__center, .sw-run[data-screen='won'] .sw-run__center,
@@ -807,6 +816,37 @@ const SCREENS5 = `
     touch-action: pan-y; }
   .sw-run[data-screen='reward'] .sw-run__center > *, .sw-run[data-screen='won'] .sw-run__center > *,
   .sw-run[data-screen='lost'] .sw-run__center > * { flex-shrink: 0; }
+}
+/* fit34: the region map. A marker is a box as wide as its name, and the corner of one box lay over
+   the next marker's dot row (Spanish "Los Acantilados" under "Las Ciénagas Heladas": a tap on
+   the corner picked the wrong region). A marker now takes taps only where it shows: a 44 px
+   column round its dot, and its name. The cut runs wide of the box so no glow is trimmed. */
+.sw-run__marker { clip-path: polygon(calc(50% - 30px) -30px, calc(50% + 30px) -30px, calc(50% + 30px) 29px,
+  calc(100% + 8px) 29px, calc(100% + 8px) calc(100% + 8px), -8px calc(100% + 8px), -8px 29px,
+  calc(50% - 30px) 29px); }
+/* fit34: at Larger text on a short phone the region card stood taller than its cell and ran down
+   under Back and Set out, and the longest Spanish name ran off the map's edge. There the card and
+   the map names keep their Normal size, the map gives up a little height, and a card that is
+   still too tall scrolls inside instead of running under the buttons. */
+@media (orientation: portrait) and (max-height: 700px), (orientation: landscape) and (max-height: 460px) {
+  :root[data-sw-text] .sw-run__detail, :root[data-sw-text] .sw-run__mname { --tc-text-scale: 1; }
+  .sw-run__detail { justify-content: safe center; overflow-y: auto; overscroll-behavior: contain;
+    touch-action: pan-y; }
+  .sw-run__detail > * { flex-shrink: 0; }
+  /* More below: a fade and an arrow at the card's foot, gone at the end of the scroll. */
+  .sw-run__detail[data-more]::after { content: '\\25BE'; position: sticky; bottom: -10px; flex: none; height: 34px;
+    margin-top: calc(-34px - clamp(6px, 1.6vmin, 14px)); display: flex; align-items: flex-end;
+    justify-content: center; font-size: 22px; line-height: 1; color: var(--sc-gold);
+    text-shadow: 0 2px 0 rgba(2, 8, 10, 0.9); pointer-events: none;
+    background: linear-gradient(to bottom, transparent, var(--sc-glass-solid, #14262b) 55%); }
+}
+/* On its side the card sheds its "Region" eyebrow at Larger text, and then it fits whole. */
+@media (orientation: landscape) and (max-height: 460px) {
+  :root[data-sw-text] .sw-run__detail > .sw-run__eyebrow { display: none; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  :root[data-sw-text] .sw-run__mapcell { max-height: 34vh; }
+  :root[data-sw-text] .sw-run__regions { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
 }
 /* Anywhere else a card taller than the screen scrolls the whole screen. */
 .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {

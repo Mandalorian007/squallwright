@@ -9,6 +9,7 @@
  */
 
 import { clippedText } from '../ui/clip';
+import { coveredButtons } from '../ui/covered';
 import type { SwCtx } from './engine';
 import type { DevRoutes } from './routes';
 
@@ -60,6 +61,8 @@ export function exposeOverflows(ctx: SwCtx): void {
     ...textOverflows(ctx.ui.layers.panels),
     // Text cut by overflow: hidden, an ellipsis or a line clamp (polish7, critic6 P2-2).
     ...clippedText([ctx.ui.layers.hud, ctx.ui.layers.layout, ctx.ui.layers.panels]),
+    // One control laid over another (fit34): what a tap on each button would really land on.
+    ...coveredButtons(document),
   ];
 }
 

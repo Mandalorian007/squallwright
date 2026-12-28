@@ -313,6 +313,20 @@ export function mountEnd(scene: BattleCore): void {
       const row = panel.querySelector('.sw-panel__row');
       const buttons = row ? [...row.querySelectorAll('button')] : [];
       for (const b of buttons.slice(1)) b.hidden = true;
+      // fit34: when the card is taller than the room it scrolls above Continue; say so.
+      const more = () => {
+        host.toggleAttribute(
+          'data-more',
+          host.scrollHeight - host.scrollTop - host.clientHeight > 4,
+        );
+      };
+      host.addEventListener('scroll', more, { passive: true });
+      if (typeof ResizeObserver === 'function') {
+        const seen = new ResizeObserver(more);
+        seen.observe(host);
+        if (host.firstElementChild) seen.observe(host.firstElementChild);
+      }
+      more();
     } else {
       // No HUD result panel (a stand-in HUD): the card sits over the board on its own.
       host.classList.add('sw-daily--alone');
