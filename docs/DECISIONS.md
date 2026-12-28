@@ -749,3 +749,32 @@ Easy-to-change pass: hero names, rule numbers in copy, map pools and threat colo
 - **Unlock progress:** every place (run reward, replay card, one-more card, Records) says the stars still to earn, "6 ★ to unlock Dusk"; Records rows say "6 ★ to go". No "a/b" totals anywhere: the meter (pips − lit) and the record (need − got) give the same number.
 - **Difficulty:** a replay from the Battles list plays at the level set in Settings (Tempest tag, no Hint; Calm halves waves). The tutorial run's short-party battles still play at Squall, so the reward's "Try Tempest" nudge waits until the next battle will take the level, and Settings says changes apply "once all three heroes have joined".
 - **Hint:** a line whose own step hits a house says "Costs a house", and that is never the part cut to fit 10 words. The pin's tip sits on its tile's centre, and a tap on the pin counts as a tap on that tile.
+
+## D-095 · Plannable signature moves (2026-12-27; hero29)
+- **Set-up tiles:** when a hero is picked, the move tiles from which its ability drops a Drowned into a chasm wear gold, and those from which it shatters a frozen Drowned wear ice blue, with the throw's arrow and the chasm marked. One help line names the tile (en, es).
+- **Hint:** at equal cost to town and heroes, the line that earns the bonus is the step.
+- **Sluice:** a chasm at the west end of the ice (1,4), so Osric's first throw can earn the chasm-drop bonus on turn 1. A property test keeps a reachable drop on every chasm-bonus map.
+
+## D-096 · Neighbours stand apart, a set-up tile for every hero (2026-12-28; hero30)
+- **Spacing:** units on neighbouring tiles step apart, solved over all neighbours at once, and also off houses and rocks; a unit in company draws a little smaller. No fading: an idle hero is ghosted only on a real stack.
+- **Set-ups:** Wren's Bolt marks gold the tiles it sinks a Drowned from; Hesper's Rime marks blue the tiles it keeps a Drowned off a house from. The help line names each (en, es).
+- **Board truth:** the hinted tile carries a pin above plates and tags; a tap on the body of a Drowned that a hit reaches through water aims that hit; the chip over a winning hit says "Kills" in every act.
+
+## D-097 · Hint plans for the daily bonus; spacing rules (2026-12-28; daily31)
+- **Hint:** it plans toward the daily's bonus goal only when that costs no house and no hero; when it can't reach the bonus safely it says so early.
+- **Spacing:** units in a column step sideways; row pairs move at most half a nudge; HP plates and badges step off bodies; the ✓ follows its unit's nudge. Stepped-apart heroes stay solid (no fading or ghosting).
+- **Determinism:** the Hint search and the bonus plan stop at a count of rule calls (450 for the search, 900 for the whole call), never the wall clock, so one board gives the same Hint on every device and under load. The clock remains only as a 1.5 s safety net.
+
+## D-098 · Hint is honest from the first tap (2026-12-28; hint32)
+- **No scold:** a move-only step that reaches nothing reads "X is set. …", never "Undo to move back".
+- **★ outlook:** from the first Hint tap (turn 1), the ★ note says where following the Hint leads (`hintOutlook`, work-counted), on every "Try X" while it holds, and says so when the ★ comes back into reach.
+- **Close in:** with no Drowned up, "Close in" heads for the spawn marks (it was the last legal move). A pair route for the bonus may not cost a house.
+- **Costs named:** a Hint line whose own step hurts a hero names it ("Osric −1."). One wording for a hinted move: "to the arrow".
+- **Taps:** a tap on the Hint's pin or inside its tile's diamond goes to that tile; plates over it go faint and chips step aside.
+
+## D-099 · Panel 23h polish (2026-12-28; polish32)
+- **Larger text:** in real play the weather card keeps the forecast beside a pending bonus pill, shedding the "Next:" label and band (and the label when its line would be cut) instead of hiding it; it refits on a text-size or language change.
+- **Result card:** fits 360x640 at Larger (tighter, the centre row scrolls; Continue stays on screen).
+- **Reward:** the unlock line comes first, then the bonus; the Tempest note drops its party clause once all three heroes have joined.
+- **Board:** the bonus pill has a rounded top at every size and its tab clears the turn box; spawn words keep off HP plates and units; ✓ marks step off other units' bodies; landscape road stops keep room for the won stop's pop.
+- **How to play:** blue tiles guard or shatter (en, es).

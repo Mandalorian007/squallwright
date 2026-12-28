@@ -58,7 +58,9 @@ The long random-play and soak tests (property, review.property, review.run, prev
 ## Servers and ports (D-008)
 Each run starts two web servers:
 - `vite preview` of the production build, which is what players get. Its env is pinned to `NODE_ENV=production`.
-- the dev server, with `NODE_ENV=development`, for the dev routes.
+- the dev server, with `NODE_ENV=development`, for the dev routes. It runs with `SW_E2E_DEV=1`, which turns off its file watching (`vite.config.ts`), so a file saved in the checkout mid-run never reloads an open page. Its output is piped into the run's log.
+
+A page that reloads mid-test ("Execution context was destroyed") has two possible sources: the dev server (its `page reload` lines are in the log) or a lost GPU device. A device loss logs `[gpu] device lost` (a console error the guards report) and then `[device-lost] …` (a warning, `src/game/boot/device-lost.ts`), and the fixtures print it with the test's name and add a `device-lost` annotation. `window.__swBoot.loseDevice()` drives that path on the dev server (`fallback.spec.ts`).
 
 Ports come from `tests/e2e/ports.ts`:
 - The bases are 5600 (preview) and 5601 (dev). The offset is 0 for the main checkout and a stable hash of the worktree path for a worktree, in steps of 2 up to 398. Every e2e port therefore falls in 5600–5999.
