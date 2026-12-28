@@ -9,7 +9,7 @@
  */
 
 import { clippedText } from '../ui/clip';
-import { coveredButtons, coveredWords } from '../ui/covered';
+import { coveredButtons, coveredPanels, coveredWords } from '../ui/covered';
 import type { SwCtx } from './engine';
 import type { DevRoutes } from './routes';
 
@@ -65,6 +65,8 @@ export function exposeOverflows(ctx: SwCtx): void {
     ...coveredButtons(document),
     // A badge drawn over a control's words (focus35): the title's streak flame over "REPLAY".
     ...coveredWords(document),
+    // Anything drawn over an open panel's card (title36): the streak flame over How to play.
+    ...coveredPanels(document),
   ];
 }
 

@@ -549,6 +549,11 @@ ${PL} .sw-abil__move { padding: 2px 5px; }
 /* polish7: Move's second line is one line ("Tap a tile", "Moved", or none while aiming), never two. */
 ${PL} .sw-abil__move .sw-abtn__text { white-space: nowrap; }
 @media (max-width: 700px) { ${PL} .sw-abil__move .sw-abtn__text { font-size: 10px; letter-spacing: -0.1px; } }
+/* title36 (panel23k-b #4): never under 12 px; a line that won't fit the button at that size goes
+   (hud/render.ts fitMove), as "Toca una casilla" was cut at the foot of a 52 px Move. */
+${PL} .sw-abil__move .sw-abtn__text, :root[data-sw-text] ${PL} .sw-abil__move .sw-abtn__text { font-size: 12px; letter-spacing: 0; }
+${PL} .sw-abil__move[data-fit="name"] .sw-abtn__text { display: none; }
+${PL} .sw-abil__move[data-fit="name"] { justify-content: center; }
 ${PL} .sw-abil__confirm { font-size: 13px; padding: 2px; min-height: 44px; }
 /* truth6: one height for the commit row whatever it holds (Move, or Confirm), so Cancel and
    Confirm keep one spot. */
