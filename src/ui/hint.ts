@@ -37,6 +37,8 @@ export interface HintPlan {
     saved: number;
     housesHit: number;
     kills: number;
+    /** fix30a: kills the coming Drowned turn makes because of the plan ("Sets up a kill"). */
+    setsUp?: number;
     hits: number;
     shields: readonly { unit: string; damage: number }[];
     rule: 'dredger' | 'choir' | 'maelstrom' | 'anchor' | null;
@@ -233,6 +235,9 @@ export function gains(plan: HintPlan, compact = false): string {
   if (g.bonus === 'earns') out.push(t('hint.earns'));
   if (g.saved > 0) out.push(t('hint.saves', { n: g.saved }));
   if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
+  // fix30a: a Drowned the coming turn sinks is set up, not killed: the cast's chips say "Hits for
+  // 2 · freezes", and "Kills one." over them read as a promise the cast does not keep.
+  else if ((g.setsUp ?? 0) > 0) out.push(t('hint.setsUp', { n: g.setsUp ?? 0 }));
   if (g.rule) out.push(ruleWords(g.rule, g.ruleCount));
   if (g.hits > 0) out.push(t('hint.hits', { n: g.hits }));
   const shield = g.shields.find((c) => c.damage > 0);

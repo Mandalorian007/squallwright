@@ -123,6 +123,12 @@ export interface HintGain {
   housesHit: number;
   /** Drowned the steps sink (the skull chip). */
   kills: number;
+  /**
+   * fix30a: Drowned the coming Drowned turn sinks because of the plan (frozen in water, knocked
+   * into a hazard), beyond the steps' own. No chip shows them, so the words say "Sets up a kill",
+   * never "Kills one". Optional: absent reads as none.
+   */
+  setsUp?: number;
   /** Damage the steps deal to Drowned that live (the sword chip). */
   hits: number;
   /** Health the plan spares a wright in the coming Drowned turn (a shield, a step aside). */
@@ -774,6 +780,7 @@ function gainOf(state: GameState, base: Base, line: Line): HintGain {
     saved: line.won ? 0 : savedHouses(state, base.coming, line.coming, hitNow),
     housesHit,
     kills: dead.size,
+    setsUp: Math.max(0, line.kills - dead.size),
     hits,
     shields: line.spared,
     rule: line.rule,

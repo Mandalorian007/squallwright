@@ -21,7 +21,7 @@ const content = loadContent();
 const rules = createRules(content);
 
 /** Play a daily by following the Hint's every step, ending the turn when it has none. */
-function playByHint(date: string): GameState {
+function playByHint(date: string, seen?: HintPlan[]): GameState {
   const setup = dailySetup(content, date);
   let s: GameState = rules.autoDeploy({
     version: 1,
@@ -37,6 +37,7 @@ function playByHint(date: string): GameState {
         const plan = hintPlan(rules, s, prev);
         if (!plan || plan.kind !== 'step' || !plan.action) break;
         prev = plan;
+        seen?.push(plan);
         s = rules.applyAction(s, plan.action).state;
       }
       if (s.battle?.phase !== 'player') continue;
@@ -102,5 +103,20 @@ describe('fix30a: a lapsed 1-day streak is told, not reset in silence (panel23f-
     expect(en).not.toMatch(/\d/);
     expect(en.length).toBeGreaterThan(10);
     expect(en).not.toBe(t('hook.streak.ended', { days: t('hook.streak.days', { n: 1 }) }));
+  });
+});
+
+describe('fix30a: Hint tells a kill it sets up from one it makes', () => {
+  it("gain.kills is the steps' own; setsUp is what the coming turn adds; together the line's", () => {
+    const seen: HintPlan[] = [];
+    for (const d of ['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-27', '2026-12-30'])
+      playByHint(d, seen);
+    for (const p of seen) {
+      const g = p.gain;
+      if (!g) continue;
+      expect(g.setsUp ?? 0).toBeGreaterThanOrEqual(0);
+      if (p.kills >= g.kills) expect(g.kills + (g.setsUp ?? 0)).toBe(p.kills);
+    }
+    expect(seen.length).toBeGreaterThan(10);
   });
 });

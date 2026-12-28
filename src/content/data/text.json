@@ -1151,6 +1151,7 @@
     },
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "win": "Wins the battle!",
     "winBonus": "Wins with the bonus ★!",
     "winNoBonus": "Wins, but no bonus ★.",

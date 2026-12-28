@@ -1135,6 +1135,7 @@
     },
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
+    "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
     "win": "¡Gana la batalla!",
     "winBonus": "¡Gana con el bonus ★!",
     "winNoBonus": "Gana, pero sin bonus ★.",
