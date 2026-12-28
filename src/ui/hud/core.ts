@@ -91,6 +91,12 @@ export interface HudCore {
   turnedIn: { words: { title: string; note: string }; left: number } | null;
   /** bossfeel15: the boss set-piece banner, waiting for the killing blow to land (s). */
   fallIn: { reason: string; b: BattleState; left: number } | null;
+  /**
+   * fix29a (panel23e #3): a won battle with its own result panel (the daily, a replay) holds the
+   * panel back behind the win banner, the storm break and the "Town safe!" ribbon; the scene
+   * opens it after the campaign's win beat (`openHeldResult`).
+   */
+  heldResult: (() => void) | null;
   disposed: boolean;
   pointer: (e: PointerEvent) => void;
   // ---- top-bar ----

@@ -349,6 +349,9 @@ export default function createHudDevScene(
       busy = false;
       hud?.setBusy(false);
       settle();
+      // fix29a: a win's result card waits for its beat in a battle; the dev scene opens it as
+      // its events end.
+      hud?.openHeldResult?.();
       return;
     }
     if (!busy) {

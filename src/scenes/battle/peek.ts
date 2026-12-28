@@ -25,6 +25,9 @@ function isMoveLine(line: string): boolean {
     .every((s) => line.includes(s));
 }
 
+/** fix29a: the clear margin, in px, a peek chip keeps around a threat marker. */
+const THREAT_PAD = 5;
+
 export function mountPeek(scene: BattleCore): void {
   scene.peekHint = peekHint;
   scene.hurtWrights = hurtWrights;
@@ -39,6 +42,14 @@ export function mountPeek(scene: BattleCore): void {
    */
   scene.peekAvoid = (): PeekRect[] => {
     const out = peekBoxes(scene.ctx.ui.layers.layout, '.sw-hp, .sw-bdg');
+    // fix29a (panel23e #5: an "Elimina" tag clipped a house's red threat marker): the threat
+    // markers again, grown by their drop shadow and a gap and counted twice, so a chip that must
+    // cover something covers a plate or a body before it touches a threat.
+    const host = scene.ctx.ui.layers.layout;
+    for (const r of peekBoxes(host, '[data-badge="threat"], .sw-bdg--threat')) {
+      const m = THREAT_PAD;
+      out.push({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
+    }
     for (const u of scene.state().battle?.units ?? []) {
       if (u.hp <= 0) continue;
       const n = u.size ?? 1;

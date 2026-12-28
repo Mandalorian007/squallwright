@@ -9,7 +9,7 @@
 //         count starts over;
 //   safe  today is played: the streak is kept until tomorrow's squall.
 
-import { DAY_MS } from './date';
+import { DAY_MS, isDateKey } from './date';
 import { type DailyRecord, streaks } from './record';
 
 export type StreakState = 'none' | 'risk' | 'safe';
@@ -22,14 +22,33 @@ export interface StreakView {
   next: number;
   /** The longest streak ever. */
   best: number;
+  /**
+   * fix29a (panel23e #5): with no streak, the days of the one that a missed day just ended (2 or
+   * more; 0 when there was none, or a single day). The title says it once the streak is gone.
+   */
+  ended: number;
 }
 
 export function streakView(record: DailyRecord | null | undefined, today: string): StreakView {
-  if (!record) return { days: 0, state: 'none', next: 1, best: 0 };
+  if (!record) return { days: 0, state: 'none', next: 1, best: 0, ended: 0 };
   const st = streaks(record, today);
   const days = st.played;
   const state: StreakState = days <= 0 ? 'none' : record.days[today] ? 'safe' : 'risk';
-  return { days, state, next: days + 1, best: st.longestPlayed };
+  return {
+    days,
+    state,
+    next: days + 1,
+    best: st.longestPlayed,
+    ended: days > 0 ? 0 : endedRun(record),
+  };
+}
+
+/** The run of played days ending on the last day played, when it is 2 days or more. */
+function endedRun(record: DailyRecord): number {
+  const last = Object.keys(record.days).filter(isDateKey).sort().at(-1);
+  if (!last) return 0;
+  const n = streaks(record, last).played;
+  return n >= 2 ? n : 0;
 }
 
 /** A wait in whole hours and minutes, rounded up to the minute (never 0 h 0 min before the turn). */

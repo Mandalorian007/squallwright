@@ -433,6 +433,13 @@ ${PL} .sw-banner[data-band] .sw-banner__note { font-size: 12px; }
 /* polish7: a note too long for the band at 667 px wraps (up to three lines in the 44 px band), never an ellipsis. */
 .sw-banner[data-band] .sw-banner__note { white-space: normal; text-overflow: clip; line-height: 1.1;
   text-align: left; }
+/* fix29a (panel23e #4): at a larger text size the band's fixed height cut the note ("Every Drowned
+   is beaten. Nice work." took three lines beside SHORE CLEARED!): there the band grows to hold
+   its words (never shorter than the band), and the win's banner stacks its note under the title. */
+:root[data-sw-text] .sw-banner[data-band] { height: auto !important; min-height: var(--sw-band-h, 0px); }
+:root[data-sw-text] ${PP} .sw-banner[data-band][data-step="won"] { flex-direction: column; gap: 2px;
+  padding: 5px 12px 6px; }
+:root[data-sw-text] ${PP} .sw-banner[data-band][data-step="won"] .sw-banner__note { text-align: center; }
 .sw-insp { padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; overflow: hidden;
   background: var(--sw-deep-sea); }
 .sw-insp[hidden] { display: none; }

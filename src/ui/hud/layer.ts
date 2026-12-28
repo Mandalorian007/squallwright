@@ -152,7 +152,14 @@ export function mountLayer(hud: HudCore): HudLayer {
         // was won, in the banner, while the battle scene holds a beat before it moves on.
         if (result.outcome === 'won' && hud.onToRunScreen(state))
           hud.showWinBanner(result.reason, b);
-        else hud.openResult(result.outcome, result.reason, b, state, mended, hud.turnHits);
+        else if (result.outcome === 'won') {
+          // fix29a (panel23e #3): the daily's and a replay's win get the same beat as the
+          // campaign's: the banner now, the panel when the scene's win hold ends.
+          hud.showWinBanner(result.reason, b);
+          const hits = hud.turnHits;
+          const r = result;
+          hud.heldResult = () => hud.openResult(r.outcome, r.reason, b, state, mended, hits);
+        } else hud.openResult(result.outcome, result.reason, b, state, mended, hud.turnHits);
       }
       return secs;
     },
@@ -194,6 +201,14 @@ export function mountLayer(hud: HudCore): HudLayer {
           hud.render();
         }
       }
+    },
+    openHeldResult() {
+      const open = hud.heldResult;
+      hud.heldResult = null;
+      if (!open) return false;
+      hud.hideBanner();
+      open();
+      return true;
     },
     dispose() {
       if (hud.disposed) return;

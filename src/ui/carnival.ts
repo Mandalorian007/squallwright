@@ -567,6 +567,10 @@ ${PP} button.sw-turn__bonus { border-top-width: 28px; border-bottom-width: 3px; 
 ${LARGER} ${PP} button.sw-turn__bonus { border-bottom-width: 0; margin-bottom: 0; }
 ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
   margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
+/* fix29a (panel23e #1): the done/missed tones ('.sw-chip[data-tone]', the landscape done rule) set
+   the 'background' shorthand, which resets the clip to border-box: the green/red then filled the
+   whole 44 px tap border, a blob over the turn count and stars. The clip always wins here. */
+.sw-hud button.sw-turn__bonus, .sw-hud button.sw-turn__bonus[data-tone] { background-clip: padding-box !important; }
 /* A missed goal adds a "Missed" tag. Desktop: the tag wraps under the goal rather than widen the
    turn box past its slot. Portrait: just "☆ Missed" (the card and aria label keep the goal), and
    on narrow phones the pill stops at 132 px so the weather chip keeps its room (fix26c measured). */
@@ -575,14 +579,26 @@ ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width:
 ${PL} .sw-turn__bonus { max-width: none; flex-wrap: nowrap; }
 ${PP} .sw-turn__bonus { flex-wrap: nowrap; }
 ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { display: none; }
+/* fix29a: at Larger text an earned goal's name ("★Bolt through water✓") left the weather card too
+   narrow and its words spilled down: upright it is "★✓" in green there, as a miss is "☆ Missed"
+   (the bonus card and the aria label keep the goal). */
+${LARGER} ${PP} .sw-turn__bonus[data-state="done"] .sw-turn__bonuslabel { display: none; }
 /* fix26a's "Chasm drop" is longer than "Edge drop" was: at 360 px the pill widened the turn box
    until the weather chip's "Next: Wind" was cut. Phones up to 400 px trim the pill's padding and weight
    and the turn box's gap (about 8 px back). */
 @media (max-width: 400px) {
-  ${PP} button.sw-turn__bonus { padding: 0 2px 0 1px; gap: 0; font-weight: 700; }
+  ${PP} button.sw-turn__bonus { padding: 0 4px 0 1px; gap: 0; font-weight: 700; }
+  ${PP} .sw-turn { gap: 3px; }
+}
+/* fix29a (panel23e #4): the round end no longer clips the last glyph ("Rayo por agua 0/2") and
+   the pill keeps a 3 px gap from the pause button (it sat 1 px from it). */
+@media (max-width: 380px) { ${PP} button.sw-turn__bonus { max-width: 132px; } }
+/* fix29a: at 380 px and under the weather chip's "Next: Wind" needs those 4 px back (board5 at
+   360 px measured): the pill keeps the old tight padding and gap there. */
+@media (max-width: 380px) {
+  ${PP} button.sw-turn__bonus { padding: 0 2px 0 1px; }
   ${PP} .sw-turn { gap: 1px; }
 }
-@media (max-width: 380px) { ${PP} button.sw-turn__bonus { max-width: 132px; } }
 .sw-turn__bonus:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
 .sw-bonus-card { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 32;
   width: min(320px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 36px 12px 14px;

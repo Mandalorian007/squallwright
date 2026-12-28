@@ -12,6 +12,7 @@
 // does not break it until the day is over. `longest*` is the longest run ever recorded.
 
 import { createSaveStore, type SaveStore, type StorageLike } from '@thunderclap-engine/engine/save';
+import { battleStars } from '../../rules/goals';
 import type { BattleResult, BattleState } from '../../rules/types';
 import { starsFor } from '../casual';
 import { addDays, dayIndex, isDateKey } from './date';
@@ -33,7 +34,7 @@ export interface DailyResult {
   wrightsDown: number;
   /** Glass lost on each turn played, turn 1 first. */
   turnLoss: number[];
-  /** D-032: stars earned (0 on a loss; 1-3 by houses hit on a win). Absent on older records. */
+  /** Stars earned (0 on a loss; on a win 1-3 by D-087: the win, no house hit, the bonus). Absent on older records. */
   stars?: 0 | 1 | 2 | 3;
 }
 
@@ -137,7 +138,10 @@ export function dailyResult(
     kills: battle.stats.kills,
     wrightsDown: battle.stats.wrightsDown,
     turnLoss: loss,
-    stars: r.outcome === 'won' ? starsFor(battle.stats.housesHit) : 0,
+    // fix29a (panel23e #2): the battles' D-087 stars (★ win, ★ no house hit, ★ the bonus goal),
+    // so the result agrees with the HUD's bonus pill. A battle with no bonus (an old save) keeps
+    // its two old goals, as battleStars does.
+    stars: r.outcome === 'won' ? battleStars({ ...battle, phase: 'won' }) || 1 : 0,
   };
 }
 
