@@ -119,6 +119,16 @@ export function mountRender(hud: HudCore): void {
     hud.bonusWas = state;
     // gap33b: the Hint's ★ outlook, while the goal is still to play for.
     const outlook = state === 'pending' ? hud.bonusOutlook : null;
+    // guard35 (panel23j-a #3: four stale "★ At risk" lines on the boss's result, the first text
+    // of the title): the live line is the battle's, up only while it is played. Won or lost, it
+    // goes (a Try again on this HUD puts it back, empty).
+    if (hud.over(b)) {
+      if (hud.bonusSay.isConnected) {
+        hud.bonusSay.remove();
+        text(hud.bonusSay, '');
+        hud.bonusSaid = null;
+      }
+    } else if (!hud.bonusSay.isConnected) hud.floatHost.append(hud.bonusSay);
     sayOutlook(outlook);
     if (state === null || !b.bonus) {
       attr(chip, 'data-state', null);

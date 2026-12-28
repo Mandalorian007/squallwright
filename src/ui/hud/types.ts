@@ -129,6 +129,13 @@ export interface HudLayer extends UiLayer {
    */
   setActive?(ids: readonly string[] | null): void;
   /**
+   * guard35: who the Hint would point at now (`usefulHero`, read only when End turn needs it).
+   * null from the reader: the Hint says nobody has anything useful left, so End turn ends at once
+   * with no "can still act" confirm; a name: the confirm names that hero; undefined: no Hint here
+   * (the confirm counts who can still act, as before).
+   */
+  setUseful?(read: (() => string | null | undefined) | null): void;
+  /**
    * The last tap changed nothing the player can see (the same line twice, a tile out of reach):
    * the help line moves once, so every tap is answered (input3).
    */

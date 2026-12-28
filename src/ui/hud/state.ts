@@ -45,6 +45,7 @@ export function mountState(hud: HudCore): void {
   hud.command = null;
   /** `setActive`'s list: who can still act. null: read it from the state. */
   hud.active = null;
+  hud.useful = null;
   hud.speed = hud.settings.get().speed;
   hud.saveSpeed = (s: 1 | 2) => {
     hud.speed = s;

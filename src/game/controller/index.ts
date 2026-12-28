@@ -13,6 +13,7 @@ export {
   suggest,
   turnTouched,
   undoStep,
+  usefulHero,
 } from './assist';
 export {
   type BotOptions,

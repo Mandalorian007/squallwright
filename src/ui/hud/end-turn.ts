@@ -8,7 +8,7 @@ import { h } from '@thunderclap-engine/engine/ui';
 import { sting } from '../../audio/stings';
 import { t } from '../../content/copy';
 import { endSubtitle } from '../readout';
-import { END_ARIA, keepNumbers } from '../words';
+import { END_ARIA, isWright, keepNumbers, WRIGHT_NAME } from '../words';
 import type { HudCore } from './core';
 import { attr, disable, flag, show, text } from './dom';
 
@@ -167,7 +167,28 @@ export function mountEndTurn(hud: HudCore): void {
     // or a practice target standing on it can be (truth18), so that turn asks like any other.
     if (hud.calmTurn() && !hud.battle()?.units.some((u) => u.side === 'drowned' && u.hp > 0))
       return true;
+    // guard35 (panel23j-a #1: "Wren and Osric: nothing useful left." then "END TURN? 2 can act"):
+    // the confirm asks only about a hero the Hint would point at. When the Hint says nobody has
+    // anything useful left, End turn takes the player at their word.
+    if (usefulNow() === null) return true;
     return false;
+  }
+
+  /** guard35: the Hint's verdict (`setUseful`): a hero's id, null for nobody, undefined: none. */
+  function usefulNow(): string | null | undefined {
+    if (!hud.useful || !hud.playing()) return undefined;
+    const id = hud.useful();
+    if (id === undefined || id === null) return id;
+    // Only a hero who can still act: else no verdict, and the count reads as before.
+    return hud.battle()?.units.some((u) => u.id === id && u.side === 'wright') ? id : undefined;
+  }
+
+  /** guard35: "Osric can act" (portrait) / "Osric can still act": the hero the Hint names. */
+  function usefulWho(id: string): string {
+    const u = hud.battle()?.units.find((x) => x.id === id);
+    const d = u?.def ?? id;
+    const who = isWright(d) ? WRIGHT_NAME[d] : d;
+    return t(hud.portrait() ? 'hud.idle.shortOne' : 'hud.idle.one', { who });
   }
 
   function renderEnd(): void {
@@ -205,21 +226,24 @@ export function mountEndTurn(hud: HudCore): void {
       // hud13: it stays End turn (gold, same place), asked as a question: "End turn?" with who
       // would be wasted under it. Only a hero the turn would take turns it red (hint9).
       const idle = hud.idleWrights();
+      const named = idle > 0 ? usefulNow() : undefined;
       text(endWord, t('hud.end.ask'));
       attr(hud.endBtn, 'aria-label', END_ARIA.confirm);
       text(
         endSub,
         hud.forecast?.alert
           ? hud.forecast.alert
-          : idle > 0
-            ? hud.portrait()
-              ? hud.idleShort()
-              : hud.idleWho()
-            : hud.forecast
-              ? endSubtitle(hud.forecast)
-              : t('hud.end.tapAgain'),
+          : idle > 0 && named
+            ? usefulWho(named)
+            : idle > 0 && named === undefined
+              ? hud.portrait()
+                ? hud.idleShort()
+                : hud.idleWho()
+              : hud.forecast
+                ? endSubtitle(hud.forecast)
+                : t('hud.end.tapAgain'),
       );
-      flag(hud.endBtn, 'idle', idle > 0);
+      flag(hud.endBtn, 'idle', idle > 0 && named !== null);
       attr(
         hud.endBtn,
         'class',
