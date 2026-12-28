@@ -789,6 +789,15 @@
     }
   },
   "flow": {
+    "road": {
+      "joins": "{name} se une a la próxima batalla",
+      "bossNext": "Siguiente: {boss}",
+      "toBoss": {
+        "one": "{n} batalla hasta {boss}",
+        "other": "{n} batallas hasta {boss}"
+      },
+      "bossWord": "el jefe"
+    },
     "label": {
       "end": "el final de la partida",
       "upgrade": "{region}, eligiendo mejora",
@@ -1833,6 +1842,7 @@
     "chain": "CADENA ×{n}"
   },
   "juice": {
+    "townSafe": "¡PUEBLO A SALVO!",
     "sunk": "¡HUNDIDO!",
     "zapped": "¡FULMINADO!",
     "shattered": "¡HECHO AÑICOS!",

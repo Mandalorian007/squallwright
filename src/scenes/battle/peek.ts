@@ -63,6 +63,18 @@ export function mountPeek(scene: BattleCore): void {
         out.push({ x: c.px - half, y: top.py, w: 2 * half, h: c.py - top.py + half * 0.5 });
       }
     }
+    // Integration (fix26c): pushed off the houses, a "Kills" chip could land on a lit move tile,
+    // and a tap there (the tutorial's "tap a lit tile") armed the ability instead of moving.
+    // The picked hero's move tiles are kept clear too.
+    const unit = scene.sel.unit;
+    if (unit !== null) {
+      for (const a of scene.legal()) {
+        if (a.type !== 'move' || a.unit !== unit) continue;
+        const c = scene.render.toScreen(a.x, a.y);
+        const half = Math.abs(scene.render.toScreen(a.x + 1, a.y).px - c.px) * 0.4;
+        out.push({ x: c.px - half, y: c.py - half * 0.6, w: 2 * half, h: half * 1.2 });
+      }
+    }
     return out;
   };
   /**

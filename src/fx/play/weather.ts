@@ -2,13 +2,52 @@
  * Weather cards: the board-wide effect of each card as it plays (rain, gust, frost, fog, calm, squall).
  */
 import type { BattleState, GameEvent } from '../../rules/types';
-import { C } from '../color';
+import { C, type Rgb } from '../color';
 import { DX, DY } from './consts';
 import type { FxCore } from './core';
+
+/** feel27: the won shore's gold (the palette's `gold`, linear). */
+const GOLD: Rgb = [1, 0.58, 0.05];
 
 export function mountWeather(fx: FxCore): void {
   const { at, jit, n, overlays, particles, space, spec, storm, wx, wz } = fx;
   fx.weather = weather;
+  fx.stormBreak = stormBreak;
+
+  /**
+   * feel27 (the storm breaks): the battle is won. The rain stops, the light comes up warm
+   * (`fx.dawn`, layer.ts), a soft gold light swells over the board, and gold motes rise from
+   * every house still standing and every hero on their feet. Reduced motion: the light only.
+   */
+  function stormBreak(b: BattleState | null): void {
+    storm.breakStorm();
+    fx.dawn = 1;
+    if (fx.still || !b) return;
+    fx.pulses.add(0, 1.6, 0, GOLD, 2.2, 9, 0.35, 1.5);
+    let k = 0;
+    const rise = (x: number, y: number, top: number, count: number) => {
+      at(0.1 + 0.05 * (k++ % 8), () => {
+        for (let i = 0; i < n(count, 2); i++) {
+          spec
+            .reset()
+            .at(wx(x) + jit.signed(0.3), top + jit.range(0, 0.3), wz(y) + jit.signed(0.3));
+          spec.vel(jit.signed(0.25), jit.range(0.9, 1.8), jit.signed(0.25));
+          spec.color(GOLD);
+          spec.glow = true;
+          spec.e = jit.range(2.5, 4.5);
+          spec.life = jit.range(0.8, 1.4);
+          spec.size = 0.05;
+          spec.size1 = 0.012;
+          spec.drag = 1.1;
+          particles.emit();
+        }
+      });
+    };
+    for (let y = 0; y < space.height; y++)
+      for (let x = 0; x < space.width; x++) if (space.kind(x, y) === 'house') rise(x, y, 0.84, 5);
+    for (const u of b.units)
+      if (u.side === 'wright' && u.hp > 0) rise(u.x, u.y, space.floorY(u.x, u.y) + 0.5, 7);
+  }
 
   function weather(
     card: Extract<GameEvent, { type: 'weather' }>['card'],

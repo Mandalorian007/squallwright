@@ -293,6 +293,54 @@ export function rewardOf(c: ContentPack, g: GameState): RewardView | null {
   };
 }
 
+/**
+ * feel27 (the road ahead): after a won battle, the region as a row of stops, the boss last, so
+ * the reward screen shows what the next tap leads to.
+ *   stops   one per battle of the region: 'done' (won before, with its stars), 'won' (just now),
+ *           'next', 'ahead'; the last stop is the boss
+ *   toBoss  battles still to win before the boss (0: the boss is next)
+ *   joins   the hero who joins for the next battle (the first run's short party), or null
+ * Null off a region, and after the boss (the region is done; the page and the pick follow).
+ */
+export interface RoadStop {
+  state: 'done' | 'won' | 'next' | 'ahead';
+  boss: boolean;
+  /** Stars the run earned there (done and won stops), else 0. */
+  stars: number;
+}
+
+export interface RoadView {
+  stops: RoadStop[];
+  toBoss: number;
+  joins: WrightId | null;
+}
+
+export function roadOf(
+  c: ContentPack,
+  g: GameState,
+  stars: readonly (number | null | undefined)[] = [],
+): RoadView | null {
+  const run = g.run;
+  if (!run?.region || run.stage !== 'reward') return null;
+  const battles = c.regions[run.region]?.battles;
+  if (!battles || run.battleIndex >= battles || g.battle?.kind === 'boss') return null;
+  const at = run.battleIndex;
+  const stops: RoadStop[] = [];
+  for (let i = 0; i <= battles; i++) {
+    stops.push({
+      state: i < at ? 'done' : i === at ? 'won' : i === at + 1 ? 'next' : 'ahead',
+      boss: i === battles,
+      stars: i <= at ? (stars[i] ?? 0) : 0,
+    });
+  }
+  const have = run.party;
+  const joins =
+    Array.isArray(have) && have.length < WRIGHT_IDS.length
+      ? (WRIGHT_IDS.find((id) => !have.includes(id)) ?? null)
+      : null;
+  return { stops, toBoss: battles - (at + 1), joins };
+}
+
 // ---------------------------------------------------------------------------------------------
 // upgrade: spend a charge core
 // ---------------------------------------------------------------------------------------------

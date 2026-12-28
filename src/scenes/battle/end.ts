@@ -33,8 +33,11 @@ import { runOver } from '../flow';
 import type { BattleCore } from './core';
 import type { Exit } from './types';
 
-/** How long a won run battle holds its "Shore cleared" banner before the reward screen. */
-const WIN_HOLD_S = 1.8;
+/**
+ * How long a won run battle holds its "Shore cleared" banner before the reward screen. feel27:
+ * 1.8 -> 1.5, since the storm-break beat before it (render/playback `WIN_BEAT`) now takes 0.5.
+ */
+const WIN_HOLD_S = 1.5;
 /**
  * bossfeel15: a boss's fall holds less: its set-piece banner went up as the boss began to go
  * down (hud `FALL_BANNER_AT`), so it has already been read through the collapse. Blow to reward

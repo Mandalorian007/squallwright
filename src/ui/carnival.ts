@@ -557,11 +557,12 @@ button.sw-turn__bonus { border: 0; cursor: pointer; pointer-events: auto; }
 .sw-hud button.sw-turn__bonus { font-family: var(--sw-font-body); font-size: 13px; font-weight: 800; line-height: 1.15; }
 /* The pill's tap area is 44 px tall (the HUD's tap-size rule) while it looks as before: a
    transparent border the background does not paint, pulled back by a negative margin so the
-   layout is unchanged. Desktop and portrait grow it upward over the turn words (nothing tappable
-   there); landscape, whose pill hangs centred beside the box, grows it both ways. */
+   layout is unchanged. Desktop grows it upward over the turn words (nothing tappable there);
+   portrait mostly upward, 3 px down, so it stays inside the top bar in every scene and text size
+   (the pill sits 28-42 px down); landscape, whose pill hangs centred beside the box, both ways. */
 .sw-hud button.sw-turn__bonus { background-clip: padding-box; border: 0 solid transparent;
   border-top-width: 25px; margin-top: -21px; }
-${PP} button.sw-turn__bonus { border-top-width: 32px; margin-top: -32px; line-height: 1; }
+${PP} button.sw-turn__bonus { border-top-width: 28px; border-bottom-width: 3px; margin: -28px 0 -3px; }
 ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
   margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
 /* A missed goal adds a "Missed" tag. Desktop: the tag wraps under the goal rather than widen the
@@ -573,12 +574,13 @@ ${PL} .sw-turn__bonus { max-width: none; flex-wrap: nowrap; }
 ${PP} .sw-turn__bonus { flex-wrap: nowrap; }
 ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonuslabel { display: none; }
 /* fix26a's "Chasm drop" is longer than "Edge drop" was: at 360 px the pill widened the turn box
-   until the weather chip's "Next: Wind" was cut. Narrow phones trim the pill's padding and weight
+   until the weather chip's "Next: Wind" was cut. Phones up to 400 px trim the pill's padding and weight
    and the turn box's gap (about 8 px back). */
-@media (max-width: 380px) {
-  ${PP} button.sw-turn__bonus { max-width: 132px; padding: 0 2px 0 1px; gap: 0; font-weight: 700; }
+@media (max-width: 400px) {
+  ${PP} button.sw-turn__bonus { padding: 0 2px 0 1px; gap: 0; font-weight: 700; }
   ${PP} .sw-turn { gap: 1px; }
 }
+@media (max-width: 380px) { ${PP} button.sw-turn__bonus { max-width: 132px; } }
 .sw-turn__bonus:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
 .sw-bonus-card { position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 32;
   width: min(320px, calc(100vw - 24px)); box-sizing: border-box; padding: 10px 36px 12px 14px;

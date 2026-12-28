@@ -805,6 +805,15 @@
     }
   },
   "flow": {
+    "road": {
+      "joins": "{name} joins the next battle",
+      "bossNext": "Next: {boss}",
+      "toBoss": {
+        "one": "{n} battle to {boss}",
+        "other": "{n} battles to {boss}"
+      },
+      "bossWord": "the boss"
+    },
     "label": {
       "end": "the end of the run",
       "upgrade": "{region}, picking an upgrade",
@@ -1849,6 +1858,7 @@
     "chain": "CHAIN ×{n}"
   },
   "juice": {
+    "townSafe": "TOWN SAFE!",
     "sunk": "SUNK!",
     "zapped": "ZAPPED!",
     "shattered": "SHATTERED!",

@@ -734,3 +734,6 @@ The rollout has three gates:
 - **Landscape:** the stars in reach sit left of the turn box, under the bonus pill.
 - **Replay:** a won replay shows "★ x/y to unlock …".
 - **Pill:** the bonus pill is a button with a 44 px tap area (a transparent, unpainted border). A missed pill wraps on desktop and reads "☆ Missed" in portrait; at ≤380 px it is trimmed so the weather chip fits.
+
+## D-091 · The win is a beat, and the reward points forward (2026-12-27; feel27)
+The win is a beat, and the reward points forward. Finisher on the shore-clearing kill (200 ms stop, kick, push-in); a win breaks the storm and shows a gold Town safe! ribbon (WIN_HOLD_S 1.8→1.5, +0.5 s beat); the reward shows an unlock pip meter and the road to the boss. Star mapping and thresholds unchanged; reduced motion keeps words only.
