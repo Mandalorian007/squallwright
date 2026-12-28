@@ -127,6 +127,11 @@ html, body { background: ${P.deepSea}; }
   pointer-events: none;
 }
 .sw-screen button { pointer-events: auto; }
+/* title36 (panel23k-b #1): the screens and the panel stack share the panels layer, and a panel's
+   host was z auto, so any decoration a screen lifts with a z-index (the title's 🔥 streak badge,
+   z 1) drew over How to play, Settings, Records and Battles. An open panel sits above every
+   screen's own lifts (they stay under 10); the full-screen cards (intro, story) still sit above. */
+.tc-layer > .tc-panel-host { z-index: 10; }
 .sw-title__name {
   margin: 0;
   font-family: ${FONT_DISPLAY};

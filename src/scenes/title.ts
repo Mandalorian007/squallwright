@@ -13,6 +13,7 @@
  */
 import type { Scene } from '@thunderclap-engine/engine/core';
 import type { Camera, Frame } from '@thunderclap-engine/engine/render';
+import { createSaveStore } from '@thunderclap-engine/engine/save';
 import { createAudio, type SwAudio } from '../audio';
 import { loadContent } from '../content';
 import { t } from '../content/copy';
@@ -305,6 +306,41 @@ export interface TitleOptions {
   nudge?: string | null;
 }
 
+/**
+ * The one-shot note, kept across a language reload, that Settings should come back open: when
+ * the change was made, in the engine save store (slot `langback`; never web storage by hand,
+ * CLAUDE.md non-negotiable 7). A note older than a minute is stale and is dropped.
+ */
+interface LangBack {
+  at: number;
+}
+const LANG_BACK_MS = 60_000;
+function langRefocus(set: boolean): boolean {
+  try {
+    const store = createSaveStore<LangBack>({
+      game: 'squallwright',
+      slot: 'langback',
+      version: 1,
+      defaults: () => ({ at: 0 }),
+      schema: (v: unknown): v is LangBack =>
+        typeof v === 'object' && v !== null && typeof (v as LangBack).at === 'number',
+      debounceMs: 0,
+    });
+    if (set) {
+      store.set({ at: Date.now() });
+      store.flush();
+      return true;
+    }
+    const { at } = store.get();
+    if (at === 0) return false;
+    store.set({ at: 0 });
+    store.flush();
+    return Date.now() - at < LANG_BACK_MS;
+  } catch {
+    return false;
+  }
+}
+
 export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown, Frame, Camera> {
   let el: HTMLElement | null = null;
   let audio: SwAudio | null = null;
@@ -315,6 +351,8 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
   let offStack: (() => void) | null = null;
   // Enter on the focused button is both a click and a `confirm`: start once.
   let started = false;
+  /** Settings, opened for the player with focus on the language (after a language reload). */
+  let reopenSettings: (() => void) | null = null;
   const once = (fn: () => void) => () => {
     if (started) return;
     started = true;
@@ -556,9 +594,28 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       gear.className = 'sw-title__link';
       gear.dataset.testid = 'title-settings';
       gear.textContent = t('title.settings');
+      const settings = () =>
+        openSettings({
+          stack: ctx.ui.stack,
+          doc,
+          from: 'title',
+          audio,
+          onLanguage: () => {
+            langRefocus(true);
+            doc.defaultView?.location.reload();
+          },
+        });
       gear.addEventListener('click', () => {
-        if (!started) openSettings({ stack: ctx.ui.stack, doc, from: 'title', audio });
+        if (!started) settings();
       });
+      reopenSettings = () => {
+        lastControl = gear;
+        settings();
+        const pick = doc.querySelector<HTMLElement>(
+          '[data-testid^="set-lang-"][aria-pressed="true"]',
+        );
+        pick?.focus();
+      };
       corner.append(how, gear);
       el.append(corner);
       if (opts.onReplayTutorial) {
@@ -644,6 +701,11 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
         // Opened for the player (Back from a replay): Battles is the button it belongs to.
         lastControl = battlesBtn;
         openBattles?.(true);
+      } else if (langRefocus(false)) {
+        // title36 (panel23k-b): a language change reloads the page into the new words, and focus
+        // fell to the page itself. Settings comes back open, in the new words, with focus on the
+        // language the player just picked; closing it gives focus back to Settings.
+        reopenSettings?.();
       }
     },
     exit() {

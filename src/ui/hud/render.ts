@@ -278,12 +278,19 @@ export function mountRender(hud: HudCore): void {
    * focus35 (panel23j-b: "Desha-cer" and "Reini-ciar turno" at 667x375, Spanish, Larger). On a
    * phone on its side Undo and Restart share a 100 px column, and a label is never cut inside a
    * word: a word wider than its button sets that label a pixel smaller, down to LABEL_MIN.
+   * title36 (panel23k-b #4: that left "Deshacer" and "Reiniciar turno" at 10-11 px): LABEL_MIN is
+   * a readable 12 px, and when Undo's or Restart's word still won't fit, both show their icons
+   * instead (as upright, where they are icons only); the name stays their accessible name.
    */
-  const LABEL_MIN = 8;
+  const LABEL_MIN = 12;
   function fitLabels(): void {
     const labels = [...hud.controls.querySelectorAll<HTMLElement>('.sw-ctl__lines')];
+    const pair = [...hud.controls.querySelectorAll<HTMLElement>('.sw-hb:not(.sw-ctl__hint)')];
     for (const e of labels) e.style.fontSize = '';
+    for (const b of pair) b.removeAttribute('data-fit');
+    fitMove();
     if (!hud.landscape()) return;
+    let icons = false;
     for (const e of labels) {
       if (e.getClientRects().length === 0) continue;
       let px = Number.parseFloat(getComputedStyle(e).fontSize);
@@ -291,7 +298,35 @@ export function mountRender(hud: HudCore): void {
         px -= 1;
         e.style.fontSize = `${px}px`;
       }
+      if (e.scrollWidth > e.clientWidth + 0.5 && !e.closest('.sw-ctl__hint')) icons = true;
     }
+    if (icons) for (const b of pair) b.setAttribute('data-fit', 'icon');
+  }
+
+  /**
+   * title36 (panel23k-b #4: "MOVER / Toca una casilla" at 667x375, Spanish, Larger, its second
+   * line cut at the button's foot, and set at 10 px). On a phone on its side Move's second line is
+   * 12 px, and it goes when it won't fit the button: the coach line above says what to do.
+   */
+  function fitMove(): void {
+    const move = hud.abilAct?.querySelector<HTMLElement>('.sw-abil__move');
+    if (!move) return;
+    move.removeAttribute('data-fit');
+    if (!hud.landscape() || move.getClientRects().length === 0) return;
+    const sub = move.querySelector<HTMLElement>('.sw-abtn__text');
+    if (!sub?.textContent?.trim() || sub.getClientRects().length === 0) return;
+    const m = move.getBoundingClientRect();
+    const cs = getComputedStyle(move);
+    const right = m.right - Number.parseFloat(cs.borderRightWidth) - 1;
+    const bottom = m.bottom - Number.parseFloat(cs.borderBottomWidth);
+    const r = sub.getBoundingClientRect();
+    if (
+      r.right > right + 0.5 ||
+      r.bottom > bottom + 0.5 ||
+      move.scrollWidth > move.clientWidth + 0.5 ||
+      move.scrollHeight > move.clientHeight + 0.5
+    )
+      move.setAttribute('data-fit', 'name');
   }
 
   /**

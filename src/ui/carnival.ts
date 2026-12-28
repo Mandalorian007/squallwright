@@ -908,6 +908,11 @@ ${PL} .sw-ctl .sw-ctl__lines { hyphens: manual; overflow-wrap: normal; word-brea
 ${PL} .sw-ctl__sub { display: none; }
 ${PL} .sw-ctl .sw-ctl__long { display: inline; }
 ${PL} .sw-ctl .sw-hb[data-act="restart"] .sw-ctl__lines { display: block; white-space: normal; line-height: 1.05; }
+/* title36 (panel23k-b #4): when Undo's or Restart's word won't fit its half of the column at 12 px
+   (Spanish at 667 px: "Deshacer", "Reiniciar"), both show their icons, as upright does
+   (hud/render.ts fitLabels). Their names stay their accessible names. */
+${PL} .sw-ctl .sw-hb.sw-hb[data-fit="icon"] .sw-ctl__lines { display: none; }
+${PL} .sw-ctl .sw-hb.sw-hb[data-fit="icon"] svg.sw-ico { display: block; width: 24px; height: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }
