@@ -1,7 +1,15 @@
 // battles13: waves (the shore is clear only once every wave has come), Easy, and the goal stars.
 
 import { describe, expect, it } from 'vitest';
-import { battleAim, battleGoals, battleStars, easyStart, starsInReach, starTurnOf } from './goals';
+import {
+  battleAim,
+  battleGoals,
+  battleStars,
+  bonusStarAt,
+  easyStart,
+  starsInReach,
+  starTurnOf,
+} from './goals';
 import { createRules } from './index';
 import { lastWaveTurn, marksThisTurn, wavesLeft } from './state';
 import { TEST_CONTENT } from './test/content';
@@ -65,6 +73,19 @@ describe('goals and stars', () => {
     // A map's own star turn wins, but never before the last wave can be sunk.
     expect(starTurnOf(b({ starTurn: 2 }))).toBe(3);
     expect(starTurnOf(b({ starTurn: 2, spawnSchedule: [1, 0, 0] }))).toBe(2);
+  });
+
+  it('fix26a (#4): the bonus star is the last lit one, only when the bonus was met', () => {
+    const hit = { ...b().stats, housesHit: 1 };
+    const quick = { kind: 'quick' as const, turn: 3, count: 0 };
+    expect(bonusStarAt(b({ phase: 'won', turn: 3, bonus: quick }))).toBe(2);
+    expect(bonusStarAt(b({ phase: 'won', turn: 3, bonus: quick, stats: hit }))).toBe(1);
+    expect(bonusStarAt(b({ phase: 'won', turn: 4, bonus: quick }))).toBeNull();
+    expect(bonusStarAt(b({ phase: 'player', turn: 2, bonus: quick }))).toBeNull();
+    expect(bonusStarAt(b({ phase: 'won', turn: 3 }))).toBeNull();
+    const drop = { kind: 'fallKill' as const, n: 1, count: 1, done: true as const };
+    expect(bonusStarAt(b({ phase: 'won', turn: 9, bonus: drop }))).toBe(2);
+    expect(bonusStarAt(b({ phase: 'won', turn: 9, bonus: drop, stats: hit }))).toBe(1);
   });
 
   it('a win earns 1 star plus 1 per goal met', () => {

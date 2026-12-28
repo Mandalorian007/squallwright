@@ -145,6 +145,7 @@ export {
   battleGoals,
   battleStars,
   bonusChip,
+  bonusStarAt,
   bonusText,
   easyStart,
   type GoalId,

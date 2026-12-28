@@ -22,6 +22,7 @@ import type { SwCtx } from '../game/engine';
 import type { UiIntent } from '../game/view';
 import { mountAbilities } from './hud/abilities';
 import { mountBanner } from './hud/banner';
+import { mountBonusCard } from './hud/bonus-card';
 import { mountControls } from './hud/controls';
 import type { HudCore } from './hud/core';
 import { mountDock } from './hud/dock';
@@ -103,5 +104,6 @@ export function createHud(ctx: SwCtx, opts: HudOptions = {}): HudLayer {
   mountRender(hud);
   mountFloats(hud);
   mountWake(hud);
+  mountBonusCard(hud);
   return mountLayer(hud);
 }

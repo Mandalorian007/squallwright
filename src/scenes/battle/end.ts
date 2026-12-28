@@ -27,7 +27,7 @@ import {
 } from '../../game/retry';
 import { recordStars, type StarredRun } from '../../game/stars';
 import { celebrate, rainOut } from '../../render/floaters';
-import { battleStars } from '../../rules/goals';
+import { battleStars, bonusStarAt } from '../../rules/goals';
 import type { GameState } from '../../rules/types';
 import { runOver } from '../flow';
 import type { BattleCore } from './core';
@@ -136,7 +136,7 @@ export function mountEnd(scene: BattleCore): void {
     if (s.battle?.phase === 'won') {
       // bossfeel15: a run battle's reward screen rings its stars as they pop (run/flow.ts).
       if (s.run?.stage !== 'won' && s.run?.stage !== 'reward')
-        celebrate(battleStars(s.battle) || 1);
+        celebrate(battleStars(s.battle) || 1, { bonusAt: bonusStarAt(s.battle) });
     } else rainOut();
     if (scene.daily) return dailyOver(s);
     const won = s.battle!.phase === 'won';

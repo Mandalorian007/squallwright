@@ -32,6 +32,7 @@ import { attr, flag, show, text } from './dom';
 export function mountRender(hud: HudCore): void {
   hud.render = render;
   hud.renderHighlight = renderHighlight;
+  hud.renderBonus = renderBonus;
 
   function render(): void {
     if (hud.disposed) return;
@@ -91,8 +92,8 @@ export function mountRender(hud: HudCore): void {
 
   /**
    * depth24: the bonus chip. Pending, done (✓, gold) or failed (✕, muted); its words say the goal
-   * short ("Edge drop 1/2"), its name says it in full with where it stands. Hidden with no bonus
-   * (an old save). fix25a (panel23c): a labelled pill everywhere ("★ Edge drop 0/2"), shown in the
+   * short ("Chasm drop 1/2"), its name says it in full with where it stands. Hidden with no bonus
+   * (an old save). fix25a (panel23c): a labelled pill everywhere ("★ Chasm drop 0/2"), shown in the
    * tutorial's battle too (only its calm-turn line is held back there, `bonusOff`); the moment
    * it is met it stamps "Bonus ★ earned" with the star sting; a miss is the quiet ✕ alone.
    */
@@ -100,6 +101,7 @@ export function mountRender(hud: HudCore): void {
     const state = bonusChip(b);
     const chip = hud.turnBonus;
     show(chip, state !== null);
+    if (state === null) hud.bonusCard?.close();
     const was = hud.bonusWas;
     hud.bonusWas = state;
     if (state === null || !b.bonus) {
@@ -109,7 +111,7 @@ export function mountRender(hud: HudCore): void {
     if (was === 'pending' && state === 'done') stampBonus();
     attr(chip, 'data-state', state);
     attr(chip, 'data-tone', state === 'done' ? 'good' : state === 'failed' ? 'bad' : null);
-    // Desktop says the goal ("Edge drop 1/2"); portrait's narrow box keeps the ★, the count and
+    // Desktop says the goal ("Chasm drop 1/2"); portrait's narrow box keeps the ★, the count and
     // the ✓/✕ (the label goes, the calm turn's line and the aria label name the goal).
     const full = bonusChipText(b.bonus);
     const n = bonusCount(b.bonus);
@@ -132,6 +134,7 @@ export function mountRender(hud: HudCore): void {
     });
     attr(chip, 'aria-label', label);
     attr(chip, 'title', label);
+    hud.bonusCard?.refresh();
   }
 
   /** fix25a: the brief "Bonus ★ earned" stamp over the board, said once to a screen reader. */

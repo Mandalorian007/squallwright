@@ -22,7 +22,7 @@ import type { SwCtx } from '../../game/engine';
 import { readSettings } from '../../game/settings';
 import { regionStars, starsOf, starText, starTotal } from '../../game/stars';
 import { celebrate } from '../../render/floaters';
-import { battleGoals, battleStars, starsFor } from '../../rules';
+import { battleGoals, battleStars, bonusStarAt, starsFor } from '../../rules';
 import { GROUNDED_REACH, HEADWIND_IMPACT } from '../../rules/abilities';
 import type {
   Action,
@@ -485,7 +485,9 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
           r.clean ? 'clean' : 'won',
           `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}`,
         );
-    if (got) win.append(starRow(got, true));
+    // fix26a (#4): the bonus's star, when this battle's own stars are the ones shown.
+    const bonusAt = g.battle && battleStars(g.battle) === got ? bonusStarAt(g.battle) : null;
+    if (got) win.append(starRow(got, true, bonusAt));
     // bossfeel15: what the fight was for, in one plain line: the houses that came through.
     if (r.houses > 0) {
       const saved = el('p', 'sw-run__saved', housesLine(r));
@@ -498,7 +500,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     const cheer = `${g.run?.seed ?? ''}:${g.battle?.mapId ?? ''}:${g.battle?.turn ?? ''}`;
     if (got && cheeredReward !== cheer) {
       cheeredReward = cheer;
-      celebrate(got, { doc });
+      celebrate(got, { doc, bonusAt });
     }
     let words: HTMLElement = win;
     if (said) {
@@ -784,7 +786,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     return regionStars(run, run.region)[run.battleIndex] ?? null;
   };
 
-  const starRow = (n: number, big = false): HTMLElement => {
+  const starRow = (n: number, big = false, bonusAt: number | null = null): HTMLElement => {
     const row = el('div', big ? 'sw-stars sw-stars--big' : 'sw-stars');
     row.dataset.testid = 'run-stars-won';
     row.dataset.stars = String(n);
@@ -795,7 +797,13 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
       if (i < n) st.dataset.on = '';
       // bossfeel15: the big row pops in step with celebrate()'s star stings (0.45 s + 0.32 s
       // each; the pop's overshoot lands on the note). Transform only, in reserved space.
-      st.style.animationDelay = big ? `${300 + i * 320}ms` : `${150 + i * 180}ms`;
+      const delay = big ? 300 + i * 320 : 150 + i * 180;
+      st.style.animationDelay = `${delay}ms`;
+      // fix26a (#4): the bonus's star shimmers once it has popped (its pop takes 420 ms).
+      if (i === bonusAt && i < n) {
+        st.dataset.bonus = '';
+        st.style.animationDelay = `${delay}ms, ${delay + 420}ms`;
+      }
       row.append(st);
     }
     return row;
@@ -1063,7 +1071,12 @@ const STAR_STYLE = `
 .sw-star[data-on] { color: var(--sc-gold); animation: sw-star-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
 @keyframes sw-star-pop { from { transform: scale(0.2) rotate(-30deg); opacity: 0; }
   to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sw-star[data-on] { animation: none; } }
+/* fix26a (panel23d #4): the bonus goal's star pops like the others, then shimmers twice. */
+.sw-star[data-on][data-bonus] { animation: sw-star-pop 420ms cubic-bezier(.2, 1.6, .4, 1) both,
+  sw-bonus-shimmer 560ms ease-in-out 2; }
+@keyframes sw-bonus-shimmer { 0%, 100% { filter: none; transform: none; }
+  50% { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255, 236, 170, 0.95)); transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .sw-star[data-on], .sw-star[data-on][data-bonus] { animation: none; } }
 .sw-stars--map { display: block; font-size: 14px; margin-top: 2px; white-space: nowrap; }
 .sw-stars-tally { color: var(--sc-gold); font-weight: 800; font-size: 16px; white-space: nowrap; }
 .sw-run__pip[data-stars='3'] { background: var(--sc-gold); border-color: var(--sc-gold); }

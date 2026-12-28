@@ -88,7 +88,7 @@ export function bonusText(d: BonusDef): string {
     case 'weatherKill':
       return 'Let the weather finish a Drowned';
     case 'fallKill':
-      return `Drop ${n} Drowned off the edge`;
+      return `Push ${n} Drowned into a chasm`;
     case 'bumpKill':
       return `Kill ${n} Drowned with a bump`;
     case 'crushKill':
@@ -142,6 +142,17 @@ export function battleStars(b: GoalBattle): 0 | 1 | 2 | 3 {
   let n = 1;
   for (const g of battleGoals(b)) if (g.state === 'met') n++;
   return n as 1 | 2 | 3;
+}
+
+/**
+ * fix26a (panel23d #4): which of a won battle's stars (0-based) the bonus goal paid: the last lit
+ * one, since the bonus counts after the win and the houses goal. Null when the bonus was not met
+ * (no goal, missed, or the battle not won), so no star gets the bonus's shimmer.
+ */
+export function bonusStarAt(b: GoalBattle): number | null {
+  if (b.phase !== 'won' || !b.bonus) return null;
+  if (bonusGoal(b).state !== 'met') return null;
+  return battleStars(b) - 1;
 }
 
 /** The most stars still possible (3 minus the goals missed so far); 0 once lost. */

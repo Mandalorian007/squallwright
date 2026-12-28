@@ -55,6 +55,8 @@ export function outcomeParts(
   const bumped = new Map<UnitId, number>();
   // A push that met the board edge at once.
   const edged = new Set<UnitId>();
+  // fix26a (panel23d bug 2): a unit pushed into a chasm (a drop, the fallKill goal's kill).
+  const fell = new Set<UnitId>();
   // The blow that breaks a boss and wakes its next shape (the Maelstrom, then the Engine).
   let phase: Extract<GameEvent, { type: 'bossPhase' }> | null = null;
   let houses = 0;
@@ -73,6 +75,9 @@ export function outcomeParts(
       seen(e.unit);
     } else if (e.type === 'death' || e.type === 'eaten' || e.type === 'wrightDown') {
       dead.add(e.unit);
+      seen(e.unit);
+    } else if (e.type === 'fall') {
+      fell.add(e.unit);
       seen(e.unit);
     } else if (e.type === 'freeze') {
       frozen.add(e.unit);
@@ -100,12 +105,18 @@ export function outcomeParts(
   for (const id of order) {
     const who = name(id);
     if (dead.has(id)) {
+      // fix26a (panel23d bug 2): a drop into a chasm and a slam into the board's rim are told
+      // apart, so a throw at the edge never reads like the bonus's edge drop.
       out.push({
         text: friend(id)
           ? t('outcome.goesDown', { who })
-          : shattered.has(id) || bumpShattered.has(id)
-            ? t('outcome.shattersKills', { who })
-            : t('outcome.kills', { who }),
+          : fell.has(id)
+            ? t('outcome.dropsChasm', { who })
+            : shattered.has(id) || bumpShattered.has(id)
+              ? t('outcome.shattersKills', { who })
+              : edged.has(id) && bumped.has(id)
+                ? t('outcome.rimKills', { who })
+                : t('outcome.kills', { who }),
         tone: tone(id),
       });
       continue;
@@ -145,7 +156,12 @@ export function outcomeParts(
     } else if (held.has(id)) out.push({ text: t('outcome.wontMove', { who }), tone: 'plain' });
     const bump = bumped.get(id);
     if (bump) {
-      const key = bumpShattered.has(id) && !friend(id) ? 'outcome.bumpsShatters' : 'outcome.bumps';
+      const key =
+        bumpShattered.has(id) && !friend(id)
+          ? 'outcome.bumpsShatters'
+          : edged.has(id)
+            ? 'outcome.rimBumps'
+            : 'outcome.bumps';
       out.push({ text: t(key, { who, n: bump }), tone: tone(id) });
     } else if (!dir && edged.has(id)) {
       out.push({ text: t('outcome.atEdge', { who }), tone: 'plain' });

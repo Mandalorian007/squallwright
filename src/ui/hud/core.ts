@@ -104,7 +104,9 @@ export interface HudCore {
   turnStars: HTMLSpanElement[];
   turnAim: HTMLSpanElement;
   /** depth24: the bonus goal's chip (the third star): pending, done ✓ or failed ✕. */
-  turnBonus: HTMLSpanElement;
+  turnBonus: HTMLButtonElement;
+  /** fix26a: the pill's card (bonus-card.ts): redrawn with the chip while open; closed on a sync. */
+  bonusCard: { refresh: () => void; close: () => void; dispose: () => void } | null;
   /**
    * depth24: the battle the tutorial teaches. fix25a (panel23c #5): its chip shows like any
    * battle's (its bonus counts in the result), only the calm turn's "Bonus ★: …" line is held back.
@@ -242,6 +244,11 @@ export interface HudCore {
   render: () => void;
   hlEl: HTMLElement | null;
   renderHighlight: () => void;
+  /**
+   * fix26a (panel23d #4): the bonus chip from this battle, now. The win's own play calls it, so a
+   * goal met only by the win (Win by T3, no hero hurt) stamps "Bonus ★ earned" as the win lands.
+   */
+  renderBonus: (b: BattleState) => void;
   // ---- floats ----
   placeFloats: () => void;
   placeHero: () => void;

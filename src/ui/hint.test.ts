@@ -8,7 +8,15 @@ import { copyPattern } from '../content/testing';
 import type { SwCtx } from '../game/engine';
 import { SITUATIONS } from '../rules/situations/fixtures';
 import type { GameState } from '../rules/types';
-import { bindHintButton, describeHint, doomWords, isDoomLine } from './hint';
+import {
+  bindHintButton,
+  describeHint,
+  doomWords,
+  gains,
+  type HintPlan,
+  isDoomLine,
+  wordCount,
+} from './hint';
 import { createHud } from './hud';
 import { battleOf } from './testing';
 
@@ -184,5 +192,78 @@ describe('hint9: the Hint never calls a turn safe over a hero the forecast takes
     expect(isDoomLine('')).toBe(false);
     expect(isDoomLine(t('hint.calm'))).toBe(false);
     expect(isDoomLine(t('hint.undo'))).toBe(false);
+  });
+});
+
+describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bonus included', () => {
+  const state: GameState = {
+    version: 1,
+    run: null,
+    battle: battleOf(SITUATIONS[4] as (typeof SITUATIONS)[number]),
+  };
+  const b = state.battle!;
+  const w = b.units.find((u) => u.side === 'wright')!;
+  const who = HEROES[w.def as keyof typeof HEROES].name;
+  // An empty, non-water tile, so the target reads "the lit tile by the <foe>" (the long form).
+  let empty = { x: 0, y: 0 };
+  for (let y = 0; y < b.height; y++)
+    for (let x = 0; x < b.width; x++) {
+      const k = b.tiles[y * b.width + x]?.kind;
+      if (k === 'ground' && !b.units.some((u) => u.x === x && u.y === y)) empty = { x, y };
+    }
+  const gain = {
+    win: false,
+    saved: 0,
+    housesHit: 0,
+    kills: 0,
+    hits: 0,
+    shields: [],
+    rule: null,
+    ruleCount: 0,
+  } as const;
+  const step = (g: Partial<NonNullable<HintPlan['gain']>>, move = false): HintPlan => ({
+    kind: 'step',
+    risk: 1,
+    after: 0,
+    kills: 0,
+    action: move
+      ? { type: 'move', unit: w.id, x: w.x, y: w.y }
+      : { type: 'ability', unit: w.id, ability: 'bolt', x: empty.x, y: empty.y },
+    follow: move ? { type: 'ability', unit: w.id, ability: 'bolt', x: empty.x, y: empty.y } : null,
+    gain: { ...gain, ...g },
+  });
+
+  it('a step at a lit tile keeps its outcome (bug 6: "Bolt the lit tile by the beetle.")', () => {
+    for (const g of [{ saved: 1 }, { kills: 2 }, { hits: 3 }, { bonus: 'earns' as const }]) {
+      const f = describeHint(state, step(g))!;
+      expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+      expect(f.text, JSON.stringify(g)).toMatch(
+        g.saved
+          ? t('hint.saves', { n: 1 })
+          : g.kills
+            ? t('hint.kills', { n: 2 })
+            : g.hits
+              ? t('hint.hits', { n: 3 })
+              : t('hint.earns'),
+      );
+      expect(f.text.startsWith(`${who}:`)).toBe(true);
+    }
+  });
+
+  it('a win that forfeits the bonus says so; one that earns it says that (bug 1)', () => {
+    const lose = describeHint(state, step({ win: true, bonus: 'loses' }))!;
+    expect(lose.text).toContain(t('hint.winNoBonus'));
+    const moveLose = describeHint(state, step({ win: true, bonus: 'loses' }, true))!;
+    expect(wordCount(moveLose.text)).toBeLessThanOrEqual(10);
+    expect(
+      moveLose.text.includes(t('hint.winNoBonus')) ||
+        moveLose.text.includes(t('hint.winNoBonusShort')),
+      moveLose.text,
+    ).toBe(true);
+    const earn = describeHint(state, step({ win: true, bonus: 'earns' }))!;
+    expect(earn.text).toContain(t('hint.winBonus'));
+    // No bonus goal in play: the plain win.
+    expect(describeHint(state, step({ win: true }))!.text).toContain(t('hint.win'));
+    expect(gains(step({ win: true, bonus: 'loses' }), true)).toBe(` ${t('hint.winNoBonusShort')}`);
   });
 });

@@ -1138,6 +1138,10 @@
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
     "win": "Wins the battle!",
+    "winBonus": "Wins with the bonus ★!",
+    "winNoBonus": "Wins, but no bonus ★.",
+    "winNoBonusShort": "Wins, no ★.",
+    "earns": "Earns ★.",
     "hits": "Hits for {n}.",
     "shields": "Shields {who} from {n}.",
     "cost": {
@@ -1239,6 +1243,9 @@
     "bumps": "{who} bumps, takes {n}",
     "bumpsShatters": "{who} bumps and shatters, takes {n}",
     "atEdge": "{who} is at the edge",
+    "dropsChasm": "drops {who} into the chasm",
+    "rimKills": "slams {who} into the rim and kills it",
+    "rimBumps": "{who} slams into the rim, takes {n}",
     "nothingMoves": "nothing moves",
     "iced": "water turns to ice",
     "touchesNone": "touches no one",
@@ -1781,7 +1788,7 @@
         "quick": "Win by turn {n}",
         "noHurt": "Win with no hero hurt",
         "weatherKill": "{n, plural, one {Let the weather finish a Drowned} other {Let the weather finish # Drowned}}",
-        "fallKill": "{n, plural, one {Drop a Drowned off the edge} other {Drop # Drowned off the edge}}",
+        "fallKill": "{n, plural, one {Push a Drowned into a chasm} other {Push # Drowned into a chasm}}",
         "bumpKill": "{n, plural, one {Kill a Drowned with a bump} other {Kill # Drowned with bumps}}",
         "crushKill": "{n, plural, one {Push a Drowned into another to kill it} other {Kill # Drowned by pushing them into others}}",
         "shatterKill": "{n, plural, one {Shatter a frozen Drowned} other {Shatter # frozen Drowned}}",
@@ -1793,7 +1800,7 @@
         "quick": "Win by T{n}",
         "noHurt": "No hero hurt",
         "weatherKill": "Weather kill",
-        "fallKill": "Edge drop",
+        "fallKill": "Chasm drop",
         "bumpKill": "Bump kill",
         "crushKill": "Crush",
         "shatterKill": "Shatter",
@@ -1806,7 +1813,15 @@
         "plus": "★ +1",
         "loses": "Loses ★"
       },
-      "earned": "Bonus ★ earned"
+      "earned": "Bonus ★ earned",
+      "card": {
+        "title": "Bonus star",
+        "progress": "{count} of {n} so far",
+        "close": "Close",
+        "where": {
+          "fallKill": "Chasms are the dark gaps in the board. The board's rim stops a push: it never drops."
+        }
+      }
     }
   },
   "unlocks": {

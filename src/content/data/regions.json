@@ -41,7 +41,7 @@
     "name": "The Gale Cliffs",
     "order": "free",
     "battles": 1,
-    "blurb": "The wind never stops on the cliffs. Push the Drowned off the edge before it pushes you. The beetles here are old and hardy: 4 HP.",
+    "blurb": "The wind never stops on the cliffs. Push the Drowned into the chasms before it pushes you. The beetles here are old and hardy: 4 HP.",
     "mapPool": [
       "sea-wall",
       "the-stair",
