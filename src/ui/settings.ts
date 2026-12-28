@@ -548,6 +548,7 @@ function keepInView<T extends HTMLElement>(list: T): T {
     if (performance.now() - pointerAt < POINTER_FOCUS_MS) return;
     show(e.target as Element | null);
   });
+  ownTap(list);
   list.addEventListener(
     'toggle',
     (e) => {
@@ -558,6 +559,65 @@ function keepInView<T extends HTMLElement>(list: T): T {
   );
   watchMore(list);
   return list;
+}
+
+/** edge36: how long after the finger lifts its click may arrive and still be that tap's. */
+const TAP_CLICK_MS = 700;
+
+/**
+ * edge36: a tap that goes down and comes up on one button acts on that button. A touch's click is
+ * aimed afresh after the finger lifts, so if the list moved under the finger (a scroll, a sheet
+ * still settling) the click lands on a row or a neighbour and the tapped setting stays as it was.
+ * Such a stray click is stopped and given to the tapped button instead: one tap, one action.
+ * Keyboard and screen-reader activation click the button itself and pass straight through.
+ */
+function ownTap(list: HTMLElement): void {
+  const control = (e: Event) => {
+    const c = (e.target as Element | null)?.closest?.('button, summary') ?? null;
+    return c && list.contains(c) ? (c as HTMLElement) : null;
+  };
+  let down: { el: HTMLElement; id: number } | null = null;
+  let tapped: { el: HTMLElement; at: number } | null = null;
+  list.addEventListener(
+    'pointerdown',
+    (e) => {
+      const c = control(e);
+      down = c ? { el: c, id: e.pointerId } : null;
+      tapped = null;
+    },
+    true,
+  );
+  list.addEventListener(
+    'pointerup',
+    (e) => {
+      const c = control(e);
+      tapped =
+        c && down?.el === c && down.id === e.pointerId ? { el: c, at: performance.now() } : null;
+      down = null;
+    },
+    true,
+  );
+  list.addEventListener(
+    'pointercancel',
+    () => {
+      down = null;
+      tapped = null;
+    },
+    true,
+  );
+  list.addEventListener(
+    'click',
+    (e) => {
+      const tap = tapped;
+      tapped = null;
+      if (!tap || !e.isTrusted || performance.now() - tap.at > TAP_CLICK_MS) return;
+      if (tap.el.contains(e.target as Node | null) || !tap.el.isConnected) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      tap.el.click();
+    },
+    true,
+  );
 }
 
 /** words36: marks a list with more rows below its edge (`data-more`), for the scroll cue. */
