@@ -84,6 +84,17 @@ export interface RenderLayer extends ViewLayer {
       armed?: { x: number; y: number } | null;
       /** Clarity12: with no ability chosen, the Drowned the hero's ability can hit now. */
       peek?: readonly { x: number; y: number }[];
+      /**
+       * hero29: move tiles that set a signature move up (a chasm drop, a shatter), and each
+       * drop's throw: the Drowned's tile and the chasm it lands in. Absent: none.
+       */
+      setups?: {
+        readonly tiles: readonly { x: number; y: number; kind: 'drop' | 'shatter' }[];
+        readonly throws: readonly {
+          from: { x: number; y: number };
+          into: { x: number; y: number };
+        }[];
+      };
     } | null,
   ): void;
   /** Hover feedback for one tile, or null. */

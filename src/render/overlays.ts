@@ -178,6 +178,12 @@ const C = {
    * wear a still hairline in the bonus pill's star gold: "the drop is here" (the rim never drops).
    */
   dropGoal: matte('#f7b538', 0.7, 0.4),
+  /** hero29: a move tile that sets up a chasm drop: the same star gold, brighter (it is a choice). */
+  setupDrop: matte('#f7b538', 1, 0.7),
+  setupDropFill: matte('#f7b538', 0.3, 0.5),
+  setupShatterFill: matte('#5ab8ff', 0.3, 0.5),
+  /** hero29: a move tile that sets up a shatter: Hesper's ice blue (the lance's). */
+  setupShatter: matte('#5ab8ff', 1, 0.7),
   rime: lin(HEX.rime, 0.9),
   /**
    * preview13: the lance's beads (Hesper to the unit it strikes), matte. marks17b: in Hesper's
@@ -449,6 +455,14 @@ export interface Selection {
    * marked in the hero's colour beside the move tiles, so "what can she do" shows on select.
    */
   peek?: readonly Coord[];
+  /**
+   * hero29: with no ability chosen, the move tiles that set a signature move up (scenes/setups.ts)
+   * and, for a drop, the Drowned it throws and the chasm it lands in. Still marks, no pulse.
+   */
+  setups?: {
+    readonly tiles: readonly { x: number; y: number; kind: 'drop' | 'shatter' }[];
+    readonly throws: readonly { from: Coord; into: Coord }[];
+  };
 }
 
 /**
@@ -1857,6 +1871,58 @@ export class Overlays {
     d.dim = on ? 1 : HINT_DIM;
   }
 
+  /**
+   * hero29: the picked hero's set-up tiles (scenes/setups.ts). A drop tile wears the bonus's star
+   * gold (the chasm frames' colour, `drops`): a whole frame and a gold centre, and the Drowned it
+   * would throw wears one gold arrow toward the chasm it lands in, framed gold too. A shatter tile
+   * wears Hesper's ice blue and a small flake. All still (no pulse), so reduced motion sees the
+   * same marks; a tile the Hint does not point at dims with the rest.
+   */
+  private setupMarks(d: Drawer, s: Selection): void {
+    const su = s.setups;
+    if (!su) return;
+    for (let i = 0; i < su.tiles.length; i++) {
+      const p = su.tiles[i]!;
+      d.dim = 1;
+      this.hintDim(d, p.x, p.y);
+      const c = p.kind === 'drop' ? C.setupDrop : C.setupShatter;
+      this.flat(
+        d,
+        'quad',
+        p.x,
+        p.y,
+        p.kind === 'drop' ? C.setupDropFill : C.setupShatterFill,
+        0,
+        0.86,
+        0.004,
+      );
+      this.flat(d, 'frame', p.x, p.y, C.reachKey, 0, 0.94, 0.005);
+      this.flat(d, 'frame', p.x, p.y, c, 0, 0.9, 0.006);
+      if (this.occupied(p.x, p.y)) continue;
+      if (p.kind === 'drop') {
+        this.flat(d, 'quad', p.x, p.y, C.reachKey, 0, 0.27, 0.006, YAW);
+        this.flat(d, 'quad', p.x, p.y, c, 0, 0.2, 0.007, YAW);
+      } else {
+        this.flat(d, 'flake', p.x, p.y, c, 0, 0.42, 0.007, YAW);
+      }
+    }
+    d.dim = 1;
+    if (this.hint && this.hint.unit === s.unit) d.dim = HINT_DIM;
+    for (let i = 0; i < su.throws.length; i++) {
+      const w = su.throws[i]!;
+      const sx = Math.sign(w.into.x - w.from.x);
+      const sy = Math.sign(w.into.y - w.from.y);
+      // The arrow sits on the tile past the Drowned (its body hides its own tile), pointing on;
+      // with the chasm right beside it there is no such tile, and the arrow starts under it.
+      const far = Math.abs(w.into.x - w.from.x) + Math.abs(w.into.y - w.from.y) > 2 ? 1 : 0;
+      const ax = w.from.x + sx * far;
+      const ay = w.from.y + sy * far;
+      this.arrow(d, ax, ay, ax + sx, ay + sy, C.setupDrop, 0, 0.7);
+      this.flat(d, 'frame', w.into.x, w.into.y, C.setupDrop, 0, 0.9, 0.007);
+    }
+    d.dim = 1;
+  }
+
   private selection(d: Drawer, time: number): void {
     const s = this.sel;
     if (!s) return;
@@ -1888,6 +1954,7 @@ export class Overlays {
         }
       }
       d.dim = 1;
+      this.setupMarks(d, s);
     }
     // clarity12: the ability's live targets on select, in the hero's colour (corners, a ring).
     const peekHero = AIM_HERO[s.unit];

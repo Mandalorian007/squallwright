@@ -20,6 +20,7 @@ import {
 } from '../battle-model';
 import { helpsFromHere, reachesFoeAtACost } from '../guide-truth';
 import { chipsNameKills, peekLabel, peekTiles, peekWarn } from '../peek';
+import { type Setup, setupKind, setupMarks, setupsFor } from '../setups';
 import type { BattleCore } from './core';
 import { COARSE } from './input';
 import { forMouse } from './tutorial';
@@ -40,6 +41,36 @@ export function mountSelection(scene: BattleCore): void {
 
   scene.abilityName = (a: NonNullable<Selection['ability']>): string => ABILITY_NAME[a] ?? a;
   scene.wrightName = (id: string): string => (WRIGHT_NAME as Record<string, string>)[id] ?? id;
+
+  /** hero29: the picked hero's set-up tiles (scenes/setups.ts), as the board last drew them. */
+  let setups: Setup[] = [];
+  function setupsNow(): Setup[] {
+    const u = scene.sel.unit;
+    if (
+      scene.opts.bot ||
+      u === null ||
+      scene.sel.ability !== null ||
+      scene.sel.armed ||
+      scene.ended
+    )
+      return [];
+    return setupsFor(scene.rules, scene.state(), scene.legal(), u);
+  }
+  /**
+   * hero29: with a set-up tile lit, the one line says what the gold (or blue) tile is for. It
+   * takes the move line's place (and the tutorial practice line's, at its `yield` step), since a
+   * coloured tile nobody explains is the confetti the panels complain of.
+   */
+  function setupHint(line: string | null): string | null {
+    if (!line || scene.sel.unit === null || scene.sel.ability !== null || scene.sel.armed)
+      return line;
+    const kind = setupKind(setups);
+    if (!kind) return line;
+    const first = setups.find((x) => x.kind === kind)!;
+    return t(kind === 'drop' ? 'battle.setup.drop' : 'battle.setup.shatter', {
+      what: scene.abilityName(first.ability),
+    });
+  }
 
   /** Mirror the selection on the board and HUD; preview the armed action from the cache. */
   scene.missNote = null;
@@ -70,10 +101,14 @@ export function mountSelection(scene: BattleCore): void {
     // clarity12: picked with no ability chosen, the Drowned the ability can hit are marked too.
     const peek = scene.peekNow();
     const lit = hl && aimed ? { ...hl, armed: aimed } : hl;
-    scene.render.select(
+    // hero29: the move tiles that set a chasm drop or a shatter up, marked beside the plain ones.
+    setups = setupsNow();
+    const peeked =
       lit && peek.length > 0 && scene.sel.ability === null
         ? { ...lit, peek: peekTiles(peek) }
-        : lit,
+        : lit;
+    scene.render.select(
+      peeked && setups.length > 0 ? { ...peeked, setups: setupMarks(setups) } : peeked,
     );
     scene.peekChips?.set(
       scene.sel.unit,
@@ -128,17 +163,28 @@ export function mountSelection(scene: BattleCore): void {
         ? free.length > 0
           ? t('battle.doomHint', { doom })
           : `${doom} ${DOOM_UNDO}`
-        : scene.peekHint(
-            flowHint(s, L, scene.sel, device, scene.abilityName, scene.wrightName, scene.rangeOf, {
-              helps: (u) => scene.canHelpNow(s, u),
-              helpsHere: (u) => helpsFromHere(scene.rules, s, u),
-              costlyHere: (u) => reachesFoeAtACost(scene.rules, s, u),
-              // guide17 (calm16 note): never "All set. Tap Ready." over a hero the turn hurts.
-              hurt:
-                scene.sel.unit === null && s.battle?.phase === 'player' && !scene.ended
-                  ? scene.hurtWrights(scene.controller.forecast().events)
-                  : [],
-            }),
+        : setupHint(
+            scene.peekHint(
+              flowHint(
+                s,
+                L,
+                scene.sel,
+                device,
+                scene.abilityName,
+                scene.wrightName,
+                scene.rangeOf,
+                {
+                  helps: (u) => scene.canHelpNow(s, u),
+                  helpsHere: (u) => helpsFromHere(scene.rules, s, u),
+                  costlyHere: (u) => reachesFoeAtACost(scene.rules, s, u),
+                  // guide17 (calm16 note): never "All set. Tap Ready." over a hero the turn hurts.
+                  hurt:
+                    scene.sel.unit === null && s.battle?.phase === 'player' && !scene.ended
+                      ? scene.hurtWrights(scene.controller.forecast().events)
+                      : [],
+                },
+              ),
+            ),
           );
     // Why the last tap did nothing, until the next thing happens.
     const note = scene.missNote;
