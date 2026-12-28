@@ -81,6 +81,30 @@ function spills(page: Page, minTap = 0): Promise<string[]> {
   }, minTap);
 }
 
+/**
+ * gatefix31: keep `save` and open the title on it. Under the full gate the page once reloaded
+ * under this call (the snapshot showed the boot screen; "Execution context was destroyed"). The
+ * game reloads itself only for a lost GPU device (boot/device-lost) and the dev server for a
+ * re-optimised dependency, both outside this spec's say. A reload loses nothing this step needs,
+ * so wait for the game to boot again and do it over, once.
+ */
+async function keepThenTitle(page: Page, save: GameState): Promise<void> {
+  const run = () =>
+    page.evaluate(async (s) => {
+      const w = window as unknown as Win;
+      w.__sw.keep(s);
+      await w.__sw.toTitle();
+    }, save);
+  try {
+    await run();
+  } catch (err) {
+    if (!/context was destroyed|navigat/i.test((err as Error).message)) throw err;
+    await page.waitForLoadState('load');
+    await expect(page.locator('#app[data-ready="true"]')).toBeAttached({ timeout: 20_000 });
+    await run();
+  }
+}
+
 async function settled(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready);
   await frames(page);
@@ -134,11 +158,7 @@ for (const vp of VIEWPORTS) {
       // The title with a run saved at each place: Continue names it, in full.
       const seen = new Set<string>();
       for (const save of saves) {
-        await page.evaluate(async (s) => {
-          const w = window as unknown as Win;
-          w.__sw.keep(s);
-          await w.__sw.toTitle();
-        }, save);
+        await keepThenTitle(page, save);
         const cont = page.getByTestId('continue');
         await expect(cont).toBeVisible();
         await settled(page);
