@@ -720,3 +720,17 @@ The rollout has three gates:
 - **Landscape:** phone landscape drops the calm-turn intro line for room; the result shows on one line.
 - **Rain card:** the Rain card comes at Millrace turn 3, in battle 1, not later.
 - **Daily:** the first daily opens with an intro card; on phones a floating DAILY tag marks the battle.
+
+## D-089 · Chasm-drop bonus, Loses ★, true 130% text, Battles goals (2026-12-27; fix26a, fix26b)
+- **Chasm:** the board rim never drops a unit; only chasm tiles do. The goal reads "Push a Drowned into a chasm" (chip "Chasm drop"), and chasm tiles get a gold hairline while it is live.
+- **Bonus:** previews tag "Loses ★" on wins that forfeit the bonus. Hint breaks ties toward the bonus; when no line earns it, it says "Wins, but no bonus ★." The bonus card is tappable, the third star shimmers, and the Win-by-T stamp appears. Spanish tag: "Consigue ★".
+- **Larger text:** at Larger, read chrome has a 15 px floor; buttons, badges and the es portrait weather card stay capped; uncapped text goes to the full 130%.
+- **Battles:** the list keeps content order (run order is a per-seed shuffle). Rows name their missing goals; missed bonuses show as ☆ "Missed".
+- **Daily:** the intro card names the heroes and weathers.
+
+## D-090 · Honest hero plates, clear board tags, 44 px bonus pill (2026-12-27; fix26c, fix26d, integration)
+- **Plates:** hero plate risk comes from forecastTurn, with the telegraph sum as fallback, so a Rime-shielded hero shows no hit it won't take. Battle 3 hides the HP plate that overlapped.
+- **Tags:** "Kills" tags avoid houses and each other. Edge floor labels keep at least 85% size, then slide inward.
+- **Landscape:** the stars in reach sit left of the turn box, under the bonus pill.
+- **Replay:** a won replay shows "★ x/y to unlock …".
+- **Pill:** the bonus pill is a button with a 44 px tap area (a transparent, unpainted border). A missed pill wraps on desktop and reads "☆ Missed" in portrait; at ≤380 px it is trimmed so the weather chip fits.

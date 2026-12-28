@@ -423,6 +423,8 @@ async function main(root: HTMLElement): Promise<void> {
             best ?? { best: bestOf(loadBattles(battlesSave()), mapId), improved: false },
             levelsWords(),
             s.battle,
+            // fix26d: the stars' progress to the next unlock, as on a first clear.
+            s.battle.phase === 'won' && !bot ? unlockNext() : null,
           );
         }
         if (report) reportBattle(s, info);

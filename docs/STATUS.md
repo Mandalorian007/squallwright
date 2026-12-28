@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-27 (wave 18–23 merges, D-054–D-088). The PM keeps this current at each merge.
+Updated 2026-12-27 (wave 18–23 merges, D-054–D-090). The PM keeps this current at each merge.
 
 ## Now
 The game is complete as a game. It is live on GitHub Pages and on the Stormwatch hub (staging
@@ -47,7 +47,7 @@ hub, game listed publicly since 12-16).
 | 19–21 | registry, hero panel room, Battles replay, Records, copy in text.json, HUD split, difficulty, tests keyed to copy | D-067–D-073, D-081 |
 | 21 | HUD and battle copy keys, fx split, story beats, battle-scene split, Harpooner and Raker, star unlocks, bigger region pools | D-074–D-080 |
 | 22 | Rule tunables, Continue at reward, i18n done (locale overlays, Spanish complete, Language setting); cloudsave, Activity and listings are owner-gated | D-082–D-084 |
-| 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); panel23b averages 7.9 / 7.8 / 7.1 / 7.5 / 6.6; fix24a and depth24 merged (bonus-goal third star, chain-kill peak); panel23c averages 7.75 / 7.75 / 7.4 / 7.4 / 7.0); fix25a and fix25b merged; re-panel 4 pending | D-085–D-088 |
+| 23 | v1.0 panel ran (averages 7.5 / 7.4 / 7.1 / 6.6 / 6.4, bar 8); fixes merged (fix23a, a11y23, flow23); panel23b averages 7.9 / 7.8 / 7.1 / 7.5 / 6.6; fix24a and depth24 merged (bonus-goal third star, chain-kill peak); panel23c averages 7.75 / 7.75 / 7.4 / 7.4 / 7.0; fix25a and fix25b merged; panel 4 averages 8.0 / 7.75 / 7.4 / 7.9 / 7.4; fix26a–fix26d merged | D-085–D-090 |
 
 ## Lanes running
 None.
