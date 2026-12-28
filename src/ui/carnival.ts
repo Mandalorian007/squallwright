@@ -80,6 +80,11 @@ ${LARGER} ${PP} .sw-abil__confirm, ${LARGER} ${PP} .sw-end { --sw-text-floor: 0p
 /* fix30a: a help line that would still be cut at the floor steps it down (readout.ts data-fit). */
 ${LARGER} ${PP} .sw-read[data-fit="1"] { --sw-text-floor: 13.5px; }
 ${LARGER} ${PP} .sw-read[data-fit="2"] { --sw-text-floor: 12px; }
+/* gap33a: the same on a phone on its side: a three-line Spanish tutorial line ("Las marcas de
+   golpe muestran dónde golpean después los Ahogados.") was cut top and bottom at 667x375. The
+   card holds three lines at 13 px (styles.ts), so the last step is that size. */
+${LARGER} ${PL} .sw-read[data-fit="1"] { --tc-text-scale: 1; --sw-text-floor: 13.5px; }
+${LARGER} ${PL} .sw-read[data-fit="2"] { --tc-text-scale: 1; --sw-text-floor: 0px; }
 /* Spanish's longer weather card ("Próximo: Lluvia") spilled the portrait top bar at a 15 px floor
    (fix25a, 375x667 and 390x844): there it keeps its capped sizes. */
 ${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 0px; }
@@ -91,6 +96,17 @@ ${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 
    the word "Next:" and then the band ("RAIN / → Frost"), as the band gives way to the goal line on
    a 360 px phone; the board's tiles show where, and the card's sheet, a tap away, says it. */
 ${PP} .sw-alm[data-fit~="label"] .sw-alm__then-label, ${PP} .sw-alm[data-fit~="band"] .sw-alm__band { display: none; }
+/* gap33a: a phone on its side at Larger text (667x375) has a 56 px card, and name + band + "Next:
+   Rain." ran over it, so the fit shed the forecast. The fit now sheds the band first, then swaps
+   the sentence for the upright chip's short form ("→ Rain"); the forecast goes last of the three. */
+${PL} .sw-alm[data-fit~="band"] .sw-alm__band { display: none; }
+${PL} .sw-alm[data-fit~="label"] .sw-alm__next { display: none; }
+${PL} .sw-alm[data-fit~="label"] .sw-alm__then:not([hidden]) { display: block; font-size: 11px; font-weight: 700;
+  line-height: 1.05; color: var(--sc-soft); white-space: nowrap; overflow: hidden; text-overflow: clip; min-width: 0; }
+${PL} .sw-alm[data-fit~="label"] .sw-alm__then::before { content: '→ '; }
+${PL} .sw-alm[data-fit~="label"] .sw-alm__then-label { display: none; }
+${PL} .sw-alm[data-fit~="label"] .sw-alm__then-name { font-size: inherit; font-weight: 800; color: var(--sc-text); }
+${PL} .sw-alm[data-fit~="next"] .sw-alm__then { display: none; }
 /* polish31 (panel23g-b #3): once the goal is settled the pill is a compact mark ("★✓", "☆"). */
 ${LARGER} ${PP} .sw-turn__bonus[data-state="failed"] .sw-turn__bonusmiss { display: none; }
 /* The floor is for read chrome only: board badges (spawn words, scaled to their tile) and the

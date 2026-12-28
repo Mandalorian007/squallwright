@@ -72,7 +72,7 @@ export interface UnitView {
   shown: UnitPose;
   /** fix29b: a step aside, world units along the screen's across axis (nudge.ts). */
   nudge: number;
-  /** hero30: 0 alone … 1 with a neighbour; the unit draws a little smaller in company. */
+  /** hero30: 0 alone … 1 with a neighbour (gap33a: on to 2 packed in); it draws smaller in company. */
   crowd: number;
 }
 
