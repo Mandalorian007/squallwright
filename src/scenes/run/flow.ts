@@ -591,7 +591,7 @@ export function createRunFlow(ctx: Pick<SwCtx, 'ui'>, deps: RunFlowDeps): RunFlo
     if (next?.pips && next.pips <= 14) {
       const lit = next.lit ?? 0;
       const fresh = Math.min(lit, next.fresh ?? 0);
-      const meter = el('div', 'sw-run__pips');
+      const meter = el('div', 'sw-run__upips');
       meter.dataset.testid = 'run-unlock-pips';
       meter.dataset.lit = String(lit);
       meter.dataset.fresh = String(fresh);
@@ -1168,7 +1168,7 @@ const STAR_STYLE = `
 @keyframes sw-bonus-shimmer { 0%, 100% { filter: none; transform: none; }
   50% { filter: brightness(1.45) drop-shadow(0 0 10px rgba(255, 236, 170, 0.95)); transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .sw-star[data-on], .sw-star[data-on][data-bonus] { animation: none; } }
-.sw-run__pips { display: flex; justify-content: center; gap: 5px; margin: -2px 0 2px; }
+.sw-run__upips { display: flex; justify-content: center; gap: 5px; margin: -2px 0 2px; }
 .sw-run__upip { width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
   border: 2px solid rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.25); }
 .sw-run__upip[data-on] { background: var(--sc-gold); border-color: var(--sc-gold);
@@ -1202,7 +1202,7 @@ const STAR_STYLE = `
 /* A laptop-height landscape card has no spare rows: the road goes on one line, small, and the
    meter leaves its line to say it; a phone on its side keeps the road's words alone. */
 @media (orientation: landscape) and (max-height: 800px) {
-  .sw-run__pips { display: none; }
+  .sw-run__upips { display: none; }
   .sw-run__road { flex-direction: row; justify-content: center; gap: 12px; margin-top: 0; }
   .sw-run__stop { width: 22px; height: 22px; font-size: 12px; }
   .sw-run__stop[data-boss] { width: 26px; height: 26px; }
