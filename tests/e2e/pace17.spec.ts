@@ -7,7 +7,7 @@
 import type { Page } from '@playwright/test';
 import type { Action, GameState } from '../../src/rules/types';
 import { expect, test } from './fixtures';
-import { boot, copy, copyPattern, DEV_URL, frames, heroName, shot } from './helpers';
+import { abilityName, boot, copy, copyPattern, DEV_URL, frames, heroName, shot } from './helpers';
 import { anyOf } from './keys-b';
 
 interface Probe {
@@ -108,9 +108,8 @@ test('Sluice: the calm turn asks for one practice throw, then names the ice and 
   await shot(page, 'pace17/02-sluice-calm-practice');
   await page.getByRole('button', { name: new RegExp(`^${heroName('osric')},`) }).click();
   // tidy18: picked, the line moves on: the beetle is not in line yet, so where to move ...
-  await expect(help(page)).toHaveText(
-    copyPattern('model.moveTo', { who: heroName('osric') }, { anchor: true }),
-  );
+  // hero29: ... and a gold tile sets the chasm drop up, so the line says what the gold tile is.
+  await expect(help(page)).toHaveText(copy('battle.setup.drop', { what: abilityName('gust') }));
   await shot(page, 'pace17/03-sluice-osric-picked');
   const cast = await stepToLine(page, 'osric', 'gust');
   // ... then, in line, the aim step.

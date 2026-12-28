@@ -1745,6 +1745,10 @@
         "hitsHouseBang": "¡Da a casa!"
       }
     },
+    "setup": {
+      "drop": "Casilla dorada: {what} desde ahí tira a un Ahogado al abismo.",
+      "shatter": "Casilla azul: {what} desde ahí rompe al Ahogado congelado."
+    },
     "doomHint": "{doom} Toca Pista o Deshacer.",
     "nothing": "{name} no haría nada ahí. Toca una casilla a la que golpee.",
     "pickLit": "Elige una casilla iluminada para {name}, o Cancelar.",

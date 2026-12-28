@@ -1761,6 +1761,10 @@
         "hitsHouseBang": "Hits house!"
       }
     },
+    "setup": {
+      "drop": "Gold tile: {what} from there drops a Drowned in the chasm.",
+      "shatter": "Blue tile: {what} from there shatters the frozen Drowned."
+    },
     "doomHint": "{doom} Tap Hint or Undo.",
     "nothing": "{name} would do nothing there. Tap a tile it hits.",
     "pickLit": "Pick a lit tile for {name}, or Cancel.",
