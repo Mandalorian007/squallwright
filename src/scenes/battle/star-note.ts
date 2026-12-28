@@ -33,10 +33,15 @@ export function starNote(
   outlook: boolean | null,
   planOut: boolean,
   turn: number,
+  /**
+   * guard35 (panel23j-a #3): the step this tap leads to earns the ★ itself. Then "Hint misses
+   * it" would be wrong about the very next line ("Earns ★."), so the note is not said.
+   */
+  earns = false,
 ): StarNote {
   // daily31/hint32: no reading (the playout ran out of plans, or did not win): the planner's
   // own "no safe way", said once.
-  let out = outlook === true || (outlook === null && planOut && memo.told !== 'out');
+  let out = !earns && (outlook === true || (outlook === null && planOut && memo.told !== 'out'));
   const back = outlook === false && memo.told === 'out';
   let skip = false;
   if (out && memo.told === 'out' && memo.turn === turn) {

@@ -3,7 +3,15 @@
  * ghost and arrow on the board, and step 2 of a hinted move.
  */
 
-import { hintOutlook, hintPlan, type OutlookRun, outlookRun } from '../../game/controller';
+import {
+  type HintPlan,
+  hintOutlook,
+  hintPlan,
+  type OutlookRun,
+  outlookRun,
+  usefulHero,
+} from '../../game/controller';
+import type { GameState } from '../../rules/types';
 import { describeHint } from '../../ui/hint';
 import { findLegal, NO_SELECTION, type Selection, targetsOf, unitById } from '../battle-model';
 import type { BattleCore } from './core';
@@ -17,6 +25,7 @@ export function mountHint(scene: BattleCore): void {
   scene.warmHint = warmHint;
   scene.hintTimes = [];
   scene.hintWarmed = () => !!ready()?.done;
+  scene.usefulHero = () => usefulHero(verdict());
 
   /** D-032 help: the Hint's outline is up (cleared by the next action or selection change). */
   scene.hintOn = false;
@@ -132,6 +141,60 @@ export function mountHint(scene: BattleCore): void {
   // ---- the Hint (D-032, lane help) -------------------------------------------------------------
 
   /**
+   * The plan a Hint tap shows for the state in hand. truth18 (casual 20/21: "Tap Osric…" up top,
+   * "Try Wren" from Hint): while a tutorial line teaches one hero, the Hint plans for that hero,
+   * so the two never point different ways. gap33b: with no such line, the read-ahead's first plan
+   * is this very plan (same state, same `prev`, no hero): taken as is.
+   *
+   * hint34 (panel23i-b #4: "…then Rime. Sets up ★." and "Leave the rest for the ★" in the turn
+   * whose note said the Hint will not get the ★): a step (or a hold) taken only for the ★, on a
+   * turn whose reading says following the Hint misses it anyway, is not the Hint's advice: it
+   * plans as if there were no ★, so the line and the note agree. The planner and the reading
+   * are untouched (gap33b); this costs one more plan, on those taps only.
+   *
+   * `force`: read the turn's ★ outlook now if it is not yet known (a Hint tap). guard35: End
+   * turn and the command line never force it (a playout on a render would undo gap33b's read
+   * ahead); unread, the ★-only step stands, which is what the tap would show once the read-ahead
+   * says the ★ is still in reach.
+   */
+  function pickPlan(force: boolean): HintPlan | null {
+    const only = cueHero();
+    const r = only ? null : ready();
+    let plan =
+      r && r.first !== undefined
+        ? r.first
+        : hintPlan(scene.rules, scene.state(), scene.hintAfter, only);
+    const turn = scene.state().battle?.turn ?? -1;
+    if (plan?.route && !only && (force || lookedAt === turn || !!r?.done) && look() === true)
+      plan = hintPlan(scene.rules, scene.state(), scene.hintAfter, null, { bonus: false });
+    seen = { state: scene.state(), prev: scene.hintAfter, cue: only, plan };
+    return plan;
+  }
+
+  /** guard35: the last plan read, and what it was read for. */
+  let seen: {
+    state: GameState;
+    prev: HintPlan | null;
+    cue: string | null;
+    plan: HintPlan | null;
+  } | null = null;
+
+  /**
+   * guard35: the Hint's plan for the state in hand, as a Hint tap there would show it (the
+   * tap's own plan once one was made for this state), or undefined where there is no Hint
+   * (Tempest, a bot, not the player's go, the battle over).
+   */
+  function verdict(): HintPlan | null | undefined {
+    const s = scene.state();
+    const b = s.battle;
+    if (scene.opts.bot || !b || b.phase !== 'player' || b.difficulty === 'tempest' || scene.ended)
+      return undefined;
+    if (seen && seen.state === s && seen.prev === scene.hintAfter && seen.cue === cueHero())
+      return seen.plan ?? undefined;
+    return pickPlan(false) ?? undefined;
+  }
+
+  /**
    * Show the Hint's plan (refine2, hint2): select its wright and ability and arm its action, so
    * the preview chip (and a move's ghost) show at once and one tap on the glow does it; pulse
    * the tile and, after a move, the target it sets up. With no step, say why and point at End turn.
@@ -149,18 +212,7 @@ export function mountHint(scene: BattleCore): void {
     // gap33b: with no such line, the read-ahead's first plan is this very plan (same state, same
     // `prev`, no hero): taken as is.
     const only = cueHero();
-    const r = only ? null : ready();
-    let plan =
-      r && r.first !== undefined
-        ? r.first
-        : hintPlan(scene.rules, scene.state(), scene.hintAfter, only);
-    // hint34 (panel23i-b #4: "…then Rime. Sets up ★." and "Leave the rest for the ★" in the turn
-    // whose note said the Hint will not get the ★): a step (or a hold) taken only for the ★, on a
-    // turn whose reading says following the Hint misses it anyway, is not the Hint's advice: it
-    // plans as if there were no ★, so the line and the note agree. The planner and the reading
-    // are untouched (gap33b); this costs one more plan, on those taps only.
-    if (plan?.route && !only && look() === true)
-      plan = hintPlan(scene.rules, scene.state(), scene.hintAfter, null, { bonus: false });
+    const plan = pickPlan(true);
     scene.hintShown = plan;
     // flow15: the first tap rings the hero; the second (or a tap with that hero already picked,
     // or step 2 of a hinted move) shows where. It never arms: the player taps and confirms.
@@ -173,7 +225,13 @@ export function mountHint(scene: BattleCore): void {
     let next = told;
     if (plan?.kind === 'step' && stage === 1 && !only) {
       // hint34: said once a turn; already said and nothing changed, this tap shows where.
-      const note = starNote(told, look(), !!plan.bonusOut, scene.state().battle?.turn ?? -1);
+      const note = starNote(
+        told,
+        look(),
+        !!plan.bonusOut,
+        scene.state().battle?.turn ?? -1,
+        plan.gain?.bonus === 'earns',
+      );
       ({ out, back, next } = note);
       if (note.skip) stage = 2;
     }
@@ -247,10 +305,19 @@ export function mountHint(scene: BattleCore): void {
    * hero, "Tap Osric, then throw the beetle."), or null.
    */
   function cueHero(): string | null {
-    if (scene.cue?.dismiss !== 'onAction') return null;
-    const u = scene.cue.highlight?.unit;
-    return u && unitById(scene.state(), u)?.side === 'wright' ? u : null;
+    const s = scene.state();
+    const u = scene.cue?.dismiss === 'onAction' ? scene.cue.highlight?.unit : undefined;
+    if (u && unitById(s, u)?.side === 'wright') {
+      cueKept = { state: s, prev: scene.hintAfter, hero: u };
+      return u;
+    }
+    // guard35 (panel23j-b: "Prueba con Osric", then "Prueba con Wren" on the next tap): the
+    // Hint's own first tap picks the cue's hero, and picking ends a "Tap Osric" cue. The Hint
+    // keeps planning for that hero until the board changes, so the same tap on the same board
+    // gives the same line.
+    return cueKept && cueKept.state === s && cueKept.prev === scene.hintAfter ? cueKept.hero : null;
   }
+  let cueKept: { state: GameState; prev: HintPlan | null; hero: string } | null = null;
 
   /** Drop the Hint's outline, giving the board back to the tutorial's cue (if any). */
   function clearHint() {

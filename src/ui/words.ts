@@ -140,6 +140,21 @@ export function theUnit(short: string): string {
 }
 
 const ARTICLES = new Set(t('words.articles').split(' '));
+/** The article a name gets when it has none ("the", es "el"): the one "al"/"del" contract. */
+const PLAIN_ARTICLE = t('words.the', { name: '' }).trim().toLowerCase();
+
+/**
+ * guard35 (panel23j-b #4: "lanza al la draga"): a name split at its own leading article. `plain`
+ * is true when it opens with no article, or with the one "al"/"del" fold in ("el", "the");
+ * `rest` is then the name without it. A name led by another article ("la draga") keeps it.
+ */
+export function splitArticle(name: string): { plain: boolean; rest: string } {
+  const [first = '', ...more] = name.split(' ');
+  const art = first.toLowerCase();
+  if (more.length === 0 || !ARTICLES.has(art)) return { plain: true, rest: name };
+  if (art === PLAIN_ARTICLE) return { plain: true, rest: more.join(' ') };
+  return { plain: false, rest: `${art} ${more.join(' ')}` };
+}
 
 /**
  * "Click" for "Tap" in a line a mouse player reads (i18n2: the words come from the copy table,
@@ -680,7 +695,7 @@ function whoById(b: BattleState, id: string): string {
 function who(def: string): string {
   if (isWright(def)) return WRIGHT_NAME[def];
   if (CONTENT.units[def]?.boss) return unitName(def).replace(/^The /, 'the ');
-  return t('words.who.the', { name: unitShort(def) }).replace('the the ', 'the ');
+  return theUnit(unitShort(def));
 }
 
 const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

@@ -61,6 +61,8 @@ export function mountBonusCard(hud: HudCore): void {
   attr(pill, 'aria-expanded', 'false');
   hud.floatHost.append(card);
   // gap33b: the ★ outlook's live line (render.ts renderBonus fills it once per change).
+  // guard35: only one ever: a line some earlier HUD left behind goes before this one comes.
+  for (const old of hud.doc.querySelectorAll('[data-testid="bonus-say"]')) old.remove();
   hud.bonusSay = h('span', {
     class: 'sw-sr',
     role: 'status',
@@ -125,6 +127,8 @@ export function mountBonusCard(hud: HudCore): void {
     dispose: () => {
       hud.doc.removeEventListener('pointerdown', outside, true);
       card.remove();
+      // guard35: the live line is the battle's: it never outlives the HUD (onto the title).
+      hud.bonusSay.remove();
     },
   };
 }

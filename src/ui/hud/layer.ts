@@ -344,6 +344,9 @@ export function mountLayer(hud: HudCore): HudLayer {
       hud.active = ids;
       hud.render();
     },
+    setUseful(read) {
+      hud.useful = read;
+    },
     nudgeHelp: hud.nudge,
     setBonusOutlook(o) {
       if (hud.bonusOutlook === o) return;

@@ -76,6 +76,8 @@ export interface HudCore {
   command: HudCommand | null;
   /** `setActive`'s list: who can still act. null: read it from the state. */
   active: readonly string[] | null;
+  /** guard35: `setUseful`'s reader, or null (no Hint verdict: count who can still act). */
+  useful: (() => string | null | undefined) | null;
   speed: 1 | 2;
   saveSpeed: (s: 1 | 2) => void;
   /** Glass as the HUD shows it: moves with houseHit during play, snaps to the state on sync. */

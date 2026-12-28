@@ -19,7 +19,7 @@ import type {
   Unit,
   UnitId,
 } from '../rules/types';
-import { unitShort } from '../ui/words';
+import { theUnit, unitShort } from '../ui/words';
 
 /** C10 (docs/architecture.md §5), exactly. The scene talks to the controller through this. */
 export interface Controller {
@@ -452,8 +452,8 @@ export function rimeRefusal(state: GameState, u: Unit, to: Coord): string | null
   const v = unitOn(state, to.x, to.y);
   if (!b || !v || v.id === u.id) return null;
   const short = unitShort(v.def);
-  const name =
-    v.side === 'wright' || short.startsWith('the ') ? short : t('model.the', { name: short });
+  // guard35: a name with its own article keeps it ("la draga", never "el la draga").
+  const name = v.side === 'wright' ? short : theUnit(short);
   if (v.frozen) return t('model.why.frozen', { who: name });
   if (v.submerged) return t('model.why.underWater', { who: name });
   const boss =
@@ -480,7 +480,7 @@ function blockerOf(state: GameState, u: Unit, to: Coord, drownedOnly: boolean): 
     const v = unitOn(state, x, y);
     if (v && v.id !== u.id && (!drownedOnly || v.side === 'drowned')) {
       const name = unitShort(v.def);
-      return v.side === 'wright' || name.startsWith('the ') ? name : t('model.the', { name });
+      return v.side === 'wright' ? name : theUnit(name);
     }
   }
   return null;
@@ -809,6 +809,13 @@ export interface FlowTruth {
   costlyHere?: (unit: UnitId) => boolean;
   /** Heroes the end of the turn would hurt now (the end-turn forecast), with the damage. */
   hurt?: readonly { unit: UnitId; damage: number }[];
+  /**
+   * guard35: the Hint says nobody has anything useful left (`usefulHero` null): `helps` is false
+   * for every hero, and a hero just set says "Tap End turn", never "or use another hero".
+   */
+  none?: () => boolean;
+  /** guard35: the houses ending the turn now would hit (the end-turn forecast), named first. */
+  houses?: number;
 }
 
 /** "Wren takes 1 if you tap Ready.": the forecast's price, in place of "All set". */
@@ -844,7 +851,8 @@ export function flowHint(
   const ready = canStillAct(legal, state);
   const foes = state.battle.units.some((u) => u.side === 'drowned' && u.hp > 0);
   // guide17: with Drowned on the board, the line names only heroes with a move that helps.
-  const helps = (id: UnitId) => !foes || (truth.helps?.(id) ?? true);
+  // guard35: when the Hint says nobody has anything useful left, nobody is named, Drowned or not.
+  const helps = (id: UnitId) => !truth.none?.() && (!foes || (truth.helps?.(id) ?? true));
   // calm16 (R-10.1b): the calm opening turn. No one to hit yet: the line says what the rings
   // mean and that the turn is for getting ready (End turn reads Ready on it). pace17 (R-10.1c):
   // an ability picked on it (a practice target) gets its usual aim line below.
@@ -864,7 +872,9 @@ export function flowHint(
       }
       if (reachOf(legal, sel.unit).length > 0)
         return t('model.moveTo', { tap, who: wrightOf(sel.unit) });
-      const next = free.filter((u) => u.id !== sel.unit).map((u) => u.id);
+      // guard35: never "Tap Wren next." over the Hint's "All set": a hero it says has nothing
+      // useful is not the next one.
+      const next = truth.none?.() ? [] : free.filter((u) => u.id !== sel.unit).map((u) => u.id);
       return next.length > 0
         ? t('model.calm.isSet', { who: wrightOf(sel.unit), tap, names: nameList(next, wrightOf) })
         : allSet();
@@ -872,13 +882,13 @@ export function flowHint(
     // A boss to hit and a hero picked: the usual lines below (aim, "is set").
   }
   if (sel.unit === null) {
-    if (ready.length === 0) return t('model.noneCanAct');
+    if (ready.length === 0) return withHouses(t('model.noneCanAct'), truth.houses);
     // An empty shore with only Fog-hidden marks: no one to hit and nowhere known to block, so
     // naming who can still act says nothing useful (osric9, critic P3).
     if (onlyHiddenSpawns(state)) return t('model.hidden');
     // guide17: never "Tap Osric" when Osric has nothing that helps this turn.
     const useful = ready.filter(helps);
-    if (useful.length === 0) return t('model.noneCanHit');
+    if (useful.length === 0) return withHouses(t('model.noneCanHit'), truth.houses);
     const names = nameList(useful, wrightOf);
     // fix25b (panel23c bug 8): a free hero with nothing that helps is still free, so the line
     // never says "still free" or "both" about the others: it says who can help now.
@@ -933,7 +943,10 @@ export function flowHint(
       const who = wrightOf(sel.unit);
       if (next.length > 0)
         return t('model.calm.isSet', { who, tap, names: nameList(next, wrightOf) });
-      return t(ready.some((id) => id !== sel.unit) ? 'model.setEnd' : 'model.setLast', { who });
+      return t(
+        ready.some((id) => id !== sel.unit) && !truth.none?.() ? 'model.setEnd' : 'model.setLast',
+        { who },
+      );
     }
     const lead = why
       ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.`
@@ -964,9 +977,15 @@ export function flowHint(
   const next = ready.filter(helps);
   return next.length > 0
     ? t('model.next', { tap, names: nameList(next, wrightOf) })
-    : ready.length > 0
-      ? t('model.noneCanHit')
-      : t('model.noneCanAct');
+    : withHouses(t(ready.length > 0 ? 'model.noneCanHit' : 'model.noneCanAct'), truth.houses);
+}
+
+/**
+ * guard35 (panel23j-b, boss T4: "No hero can act. Tap End turn." over End turn's "1 house hit"):
+ * a "Tap End turn" line says first what ending the turn costs the town.
+ */
+function withHouses(line: string, houses: number | undefined): string {
+  return houses && houses > 0 ? `${t('model.leaves', { n: houses })} ${line}` : line;
 }
 
 const titleCase = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1);

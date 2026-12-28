@@ -1314,6 +1314,22 @@ export function hintPlan(
   };
 }
 
+/**
+ * guard35 (panel23j-a #1: "Wren and Osric: nothing useful left." then End turn's "2 can act", a
+ * second tap on about 8 turns a session): the one meaning of "a hero with something useful to
+ * do", shared by the Hint's line, End turn's confirm and the command line. A hero has something
+ * useful exactly when the Hint would point at them: the plan is a step, and it is theirs. A plan
+ * that is not a step (`safe`, `helpless`, a `hold`, the calm turn's "All set") says nobody has:
+ * null. With no plan (no Hint here: Tempest, a bot, not the player's go) there is no verdict:
+ * undefined, and callers keep their own reading.
+ */
+export function usefulHero(plan: HintPlan | null | undefined): string | null | undefined {
+  if (plan == null) return undefined;
+  if (plan.kind !== 'step' || !plan.action) return null;
+  const a = plan.action;
+  return a.type === 'move' || a.type === 'ability' ? a.unit : null;
+}
+
 /** hint32: the most Hint plans one outlook reads (a daily is 5 turns of some 7 plans). */
 export const OUTLOOK_PLANS = 90;
 

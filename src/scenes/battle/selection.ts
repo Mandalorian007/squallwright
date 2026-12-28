@@ -161,6 +161,24 @@ export function mountSelection(scene: BattleCore): void {
         ? doomWords(forecastDooms(scene.controller.forecast().events))
         : null;
     const free = doom ? canStillAct(L, s) : [];
+    // guard35 (panel23j-a #1: "Osric is set. Tap Wren next." then Hint's "Wren: nothing useful
+    // left."): the command line names a hero only when the Hint does not say nobody has anything
+    // useful. The hero the Hint would point at always counts, even for a step closer, so the line
+    // and End turn's confirm name the same hero. Read lazily: only a line that names heroes asks.
+    let read = false;
+    let said: string | null | undefined;
+    const verdict = (): string | null | undefined => {
+      if (!read) {
+        read = true;
+        said = scene.usefulHero();
+      }
+      return said;
+    };
+    const useful = (u: string, guess: () => boolean): boolean => {
+      const v = verdict();
+      if (v === null) return false;
+      return u === v || guess();
+    };
     const hint = scene.opts.bot
       ? null
       : doom
@@ -178,7 +196,9 @@ export function mountSelection(scene: BattleCore): void {
                 scene.wrightName,
                 scene.rangeOf,
                 {
-                  helps: (u) => scene.canHelpNow(s, u),
+                  // guard35: a hero is named only when the Hint agrees (`useful`).
+                  helps: (u) => useful(u, () => scene.canHelpNow(s, u)),
+                  none: () => verdict() === null,
                   helpsHere: (u) => helpsFromHere(scene.rules, s, u),
                   costlyHere: (u) => reachesFoeAtACost(scene.rules, s, u),
                   // guide17 (calm16 note): never "All set. Tap Ready." over a hero the turn hurts.
@@ -186,6 +206,10 @@ export function mountSelection(scene: BattleCore): void {
                     scene.sel.unit === null && s.battle?.phase === 'player' && !scene.ended
                       ? scene.hurtWrights(scene.controller.forecast().events)
                       : [],
+                  houses:
+                    s.battle?.phase === 'player' && !scene.ended && !s.battle.calm
+                      ? scene.controller.forecast().summary.housesHit
+                      : 0,
                 },
               ),
             ),
