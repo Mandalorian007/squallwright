@@ -7,7 +7,9 @@ import { h } from '@thunderclap-engine/engine/ui';
 import { sting } from '../../audio/stings';
 import { loadContent } from '../../content';
 import { t } from '../../content/copy';
+import { prefersReducedMotion } from '../../game/a11y/motion';
 import type { HudPart } from '../../game/view';
+import { stageTaken } from '../../render/floaters';
 import { bonusCount } from '../../rules/bonus';
 import { battleAim, battleGoals, bonusChip, starsInReach } from '../../rules/goals';
 import type { BattleState } from '../../rules/types';
@@ -27,6 +29,10 @@ const MAPS = loadContent().maps;
 export const BONUS_STAMP_MS = 1600;
 /** fix29b: on the winning blow the stamp follows its SAVED! by this long. */
 export const BONUS_STAMP_WIN_DELAY_MS = 450;
+/** fix30a: the longest the stamp waits for the board's big word to clear the stage. */
+export const BONUS_STAMP_WAIT_MAX_MS = 2500;
+/** fix30a: how often the waiting stamp looks again. */
+const BONUS_STAMP_POLL_MS = 80;
 
 import type { HudCore } from './core';
 import { attr, flag, show, text } from './dom';
@@ -151,9 +157,31 @@ export function mountRender(hud: HudCore): void {
    * fix29b (panel23e-a F5: SAVED! hidden behind it): earned by the winning blow, it waits for the
    * blow's SAVED! to pop and stands low on the screen (`data-win`), clear of SAVED! over the
    * board and of the TOWN SAFE! ribbon up top.
+   * fix30a (panel23f-b #1: under reduced motion the stamp sat on "OFF THE EDGE!", showing "OF",
+   * and on "SHATTERED!"): the stamp waits, still, until the blow has played and its big word has
+   * left the stage (at most BONUS_STAMP_WAIT_MAX_MS), then comes with its sting. A stagger in time
+   * only: nothing moves that did not. With motion the winning blow keeps its own delay (fix29b).
    */
+  let stampWait: ReturnType<typeof setTimeout> | null = null;
   function stampBonus(win = false): void {
     hud.floatHost.querySelector('.sw-bonus-stamp')?.remove();
+    if (stampWait !== null) clearTimeout(stampWait);
+    stampWait = null;
+    const wait = !win || prefersReducedMotion();
+    const since = performance.now();
+    const go = (): void => {
+      stampWait = null;
+      const held = hud.busy || stageTaken();
+      if (wait && held && performance.now() - since < BONUS_STAMP_WAIT_MAX_MS) {
+        stampWait = setTimeout(go, BONUS_STAMP_POLL_MS);
+        return;
+      }
+      putStamp(win);
+    };
+    go();
+  }
+
+  function putStamp(win: boolean): void {
     const stamp = h(
       'div',
       { class: 'sw-bonus-stamp', role: 'status', 'data-testid': 'bonus-earned' },

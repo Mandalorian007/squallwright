@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadContent } from '../../content';
+import { t } from '../../content/copy';
 import { unlockTable } from '../../content/unlocks';
 import { unlockMeter } from '../../game/unlocks';
 import { unlockWords } from './view';
@@ -11,11 +12,16 @@ import { unlockWords } from './view';
 const table = unlockTable(loadContent().upgrades);
 const steps = table.unlocks.map((u) => u.stars);
 
-/** The "a/b" in the line. */
+/**
+ * The "a/b" in the line. fix30a (panel23f-b: "★ 0/9 para desbloquear…" read oddly): a fresh
+ * stretch (nothing lit) says "Next unlock: X, 9 ★ away", which counts as 0 of 9.
+ */
 const counts = (line: string) => {
   const m = /(\d+)\s*\/\s*(\d+)/.exec(line);
-  if (!m) throw new Error(`no a/b in "${line}"`);
-  return { a: Number(m[1]), b: Number(m[2]) };
+  if (m) return { a: Number(m[1]), b: Number(m[2]) };
+  const fresh = /(\d+)\s*★/.exec(line);
+  if (fresh) return { a: 0, b: Number(fresh[1]) };
+  throw new Error(`no a/b in "${line}"`);
 };
 
 describe('fix29b: the unlock line counts what its pips count', () => {
@@ -67,5 +73,13 @@ describe('fix29b: the unlock line counts what its pips count', () => {
       a: 8,
       b: 99,
     });
+  });
+
+  it('fix30a: a fresh stretch reads as the next unlock and its distance, not 0/n', () => {
+    const m = unlockMeter(table, 6, 0)!;
+    expect(m.lit).toBe(0);
+    const line = unlockWords({ ...m, name: 'Dusk' });
+    expect(line).toBe(t('flow.reward.unlockFresh', { need: m.pips, name: 'Dusk' }));
+    expect(line).not.toMatch(/\b0\s*\//);
   });
 });

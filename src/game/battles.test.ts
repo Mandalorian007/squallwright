@@ -137,6 +137,17 @@ describe('the Battles list (levels21)', () => {
     expect(canReplay(content, withWin(rec, 'gone-map', 3), 'gone-map')).toBe(false);
   });
 
+  it('fix30a: a boss row carries the boss name the caller gives, else the map name', () => {
+    const namer = (r: string) => (r === 'reedwater' ? 'The Dredger' : null);
+    const named = battleList(content, emptyBattles(), namer).flatMap((r) => r.battles);
+    expect(named.find((b) => b.id === 'mill-dam')?.name).toBe('The Dredger');
+    // A pool map keeps its own name; a region the namer does not know keeps the map's.
+    expect(named.find((b) => b.id === 'weir')?.name).toBe(content.maps.weir!.name);
+    expect(named.find((b) => b.id === 'blowhole')?.name).toBe(content.maps.blowhole!.name);
+    const plain = battleList(content, emptyBattles()).flatMap((r) => r.battles);
+    expect(plain.find((b) => b.id === 'mill-dam')?.name).toBe(content.maps['mill-dam']!.name);
+  });
+
   it('totals the stars against three per battle', () => {
     const rec = withWin(withWin(emptyBattles(), 'weir', 2), 'blowhole', 3);
     const list = battleList(content, rec);

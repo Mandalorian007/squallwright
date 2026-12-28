@@ -238,7 +238,18 @@ export interface ListRegion {
  * battles in its own seeded shuffle (`regionMaps`, R-14.5), so no one order matches "the run";
  * content order is the same for every player and keeps a battle in one place as the list grows.
  */
-export function battleList(content: ListContent, record: BattleRecord): ListRegion[] {
+/**
+ * fix30a (panel23f-a: the list said "The Mill Dam" for the fight the battle calls "The Dredger"):
+ * the caller's name for a region's boss, which a boss map's row carries in place of the map's
+ * name. Absent, or null for a region: the map's name.
+ */
+export type BossNamer = (region: RegionId) => string | null;
+
+export function battleList(
+  content: ListContent,
+  record: BattleRecord,
+  bossName?: BossNamer,
+): ListRegion[] {
   const out: ListRegion[] = [];
   for (const r of Object.values(content.regions)) {
     const ids = [...r.mapPool, ...(r.bossMap ? [r.bossMap] : [])];
@@ -247,10 +258,11 @@ export function battleList(content: ListContent, record: BattleRecord): ListRegi
       const m = content.maps[id];
       if (!m || m.dev) continue;
       const best = bestOf(record, id);
+      const boss = m.kind !== 'battle';
       const row: ListBattle = {
         id,
-        name: m.name,
-        boss: m.kind !== 'battle',
+        name: (boss ? bossName?.(r.id) : null) ?? m.name,
+        boss,
         best,
         unlocked: best > 0,
       };

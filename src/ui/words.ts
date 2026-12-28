@@ -1331,3 +1331,32 @@ export function weatherTip(kind: WeatherKind): string | null {
 
 /** The deploy help line. D-032: wrights auto-deploy, so it only says they are ready. */
 export const DEPLOY_HELP = t('words.deployHelp');
+
+/**
+ * fix29b (panel23e-a FRICTION-1: "8/15 to unlock Dusk" over a meter of 2 lit pips in 9): the
+ * reward's unlock line counts what its pips count. With a meter, the stars since the last unlock
+ * reached out of the stars between it and the next ("★ 2/9 to unlock Dusk"); without one (no
+ * pips, or too many to draw), the record's total against the threshold, as before.
+ * fix30a (panel23f-a #4: the replay card said "12/15" where the run card said "6/9"): the replay
+ * card says it here too. A meter with nothing lit yet (an unlock just landed) reads forward,
+ * "Next unlock: Dusk hero colours, 9 ★ away", not "★ 0/9" straight after stars were earned.
+ */
+export function unlockWords(next: {
+  got: number;
+  need: number;
+  name: string;
+  pips?: number;
+  lit?: number;
+}): string {
+  const meter = !!next.pips && next.pips <= UNLOCK_PIPS_MAX;
+  if (meter && !next.lit)
+    return t('flow.reward.unlockFresh', { need: next.pips!, name: next.name });
+  return t('flow.reward.unlockNext', {
+    got: meter ? (next.lit ?? 0) : next.got,
+    need: meter ? next.pips! : next.need,
+    name: next.name,
+  });
+}
+
+/** feel27: the most unlock pips the reward draws; a longer stretch shows the line alone. */
+export const UNLOCK_PIPS_MAX = 14;

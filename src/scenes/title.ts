@@ -305,14 +305,16 @@ export function createTitleScene(ctx: SwCtx, opts: TitleOptions): Scene<unknown,
       const streakDays = streak ? t('hook.streak.days', { n: streak.days }) : '';
       const atRisk = streak?.state === 'risk';
       // fix29a (panel23e #5): a streak a missed day just ended says so, and to start again (until
-      // a new one starts), rather than vanish without a word.
-      const ended =
-        opts.onDaily && !streak && (opts.streak?.ended ?? 0) >= 2 ? (opts.streak?.ended ?? 0) : 0;
+      // a new one starts), rather than vanish without a word. fix30a: a 1-day streak too, in its
+      // own gentler words ("ended at 1 day" reads like a scold).
+      const ended = opts.onDaily && !streak ? (opts.streak?.ended ?? 0) : 0;
       tag.textContent = atRisk
         ? t('hook.streak.risk', { days: streakDays })
-        : ended
-          ? t('hook.streak.ended', { days: t('hook.streak.days', { n: ended }) })
-          : (nudge ?? TAGLINE);
+        : ended === 1
+          ? t('hook.streak.endedOne')
+          : ended
+            ? t('hook.streak.ended', { days: t('hook.streak.days', { n: ended }) })
+            : (nudge ?? TAGLINE);
       if (atRisk) tag.dataset.testid = 'streak-risk';
       else if (ended) tag.dataset.testid = 'streak-ended';
       else if (nudge) tag.dataset.testid = 'next-storm';

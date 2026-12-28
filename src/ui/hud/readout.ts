@@ -25,12 +25,15 @@ export function mountReadout(hud: HudCore): void {
   const readBonus = h('span', { class: 'sw-read__bonus', 'data-testid': 'bonus-intro' });
   readBonus.hidden = true;
   // One line box (lead and body inline), so a long line wraps to two inside the band (D-025).
-  hud.readout = h(
-    'div',
-    { class: 'sw-hud sw-read', 'aria-live': 'polite' },
-    h('span', { class: 'sw-read__line' }, readLead, readBody, readBonus),
-  );
+  const readLine = h('span', { class: 'sw-read__line' }, readLead, readBody, readBonus);
+  hud.readout = h('div', { class: 'sw-hud sw-read', 'aria-live': 'polite' }, readLine);
   let readKey = '';
+  /** fix30a: the line's fit was judged on a laid-out line (it is judged again until it was). */
+  let fitSeen = false;
+  let fitBonus = '';
+  // The line is laid out (or resized, or its font arrives) after the render that filled it.
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(() => fitLine(fitBonus)).observe(hud.readout);
   hud.helpMore = false;
   // The help line is tappable (D-023: a tutorial note goes on tap). Only while it shows help.
   const helpTap = () => {
@@ -119,7 +122,10 @@ export function mountReadout(hud: HudCore): void {
     // the first; the pill beside the turn box names the goal there instead.
     const bonus = intro && !hud.landscape() && base + intro.length + 1 <= 100 ? intro : '';
     const key = `${lead}|${isHelp}|${!!b?.calm}|${bonus}|${parts.map((p) => `${p.tone}:${p.text}`).join('|')}`;
-    if (key === readKey) return;
+    if (key === readKey) {
+      if (!fitSeen) fitLine(bonus);
+      return;
+    }
     readKey = key;
     text(readLead, lead);
     show(readLead, lead !== '');
@@ -149,5 +155,27 @@ export function mountReadout(hud: HudCore): void {
     attr(hud.readout, 'aria-label', whole || null);
     attr(hud.readout, 'role', isHelp ? 'button' : null);
     attr(hud.readout, 'tabindex', isHelp ? '0' : null);
+    fitLine(bonus);
+  }
+
+  // fix30a (panel23f-b #2: at Larger text "Bonus ★: Push a Drowned into …" was cut): the count
+  // in renderReadout is a guess; the real test is the clamp. A bonus goal that would be cut goes,
+  // whole (the ★ pill by the turn count names it; the aria label still says it). Then, at Larger
+  // text the 15 px floor outranks the long-line sizes, and The Sluice's board note ("Outlined:
+  // white ice stops chains…" and its Next badge) still ran to a third line: a line still cut steps
+  // the floor down, once and then twice (carnival.ts), rather than lose words.
+  function fitLine(bonus: string): void {
+    fitBonus = bonus;
+    if (readLine.clientHeight === 0) {
+      fitSeen = false;
+      return;
+    }
+    fitSeen = true;
+    const cut = () => readLine.scrollHeight > readLine.clientHeight + 1;
+    attr(hud.readout, 'data-fit', null);
+    readBonus.hidden = bonus === '';
+    if (bonus && cut()) readBonus.hidden = true;
+    if (cut()) attr(hud.readout, 'data-fit', '1');
+    if (cut()) attr(hud.readout, 'data-fit', '2');
   }
 }

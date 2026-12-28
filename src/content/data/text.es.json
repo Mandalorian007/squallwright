@@ -620,6 +620,7 @@
     },
     "armor": "Armadura {n}: cada golpe hace {n} menos, hasta que se congela.",
     "health": "{hp} / {max} de vida",
+    "regionHeader": "{name}",
     "bossName": {
       "dredger": "La Draga",
       "anchor": "El Ancla",
@@ -862,7 +863,8 @@
       },
       "pickOrMend": "elige: una mejora o reparar el pueblo",
       "pick": "mejora por elegir",
-      "unlockNext": "★ {got}/{need} para desbloquear {name}"
+      "unlockNext": "★ {got}/{need} para desbloquear {name}",
+      "unlockFresh": "Próximo desbloqueo: {name}, a {need} ★"
     },
     "upgrade": {
       "toPick": "{title} · {n} por elegir",
@@ -1883,7 +1885,8 @@
       "risk": "Tu racha diaria va en {days}. Juega hoy para no perderla.",
       "ariaRisk": "Racha diaria: {days}. Juega hoy o empieza de cero.",
       "ariaSafe": "Racha diaria: {days}. A salvo por hoy. Vuelve mañana.",
-      "ended": "Tu racha acabó en {days}: empieza otra hoy."
+      "ended": "Tu racha acabó en {days}: empieza otra hoy.",
+      "endedOne": "Tu racha se apagó: juega hoy para encender otra."
     },
     "oneMore": {
       "kicker": "¿Una más?",

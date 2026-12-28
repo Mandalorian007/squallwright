@@ -477,26 +477,5 @@ export function actionWords(a: Action): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/**
- * fix29b (panel23e-a FRICTION-1: "8/15 to unlock Dusk" over a meter of 2 lit pips in 9): the
- * reward's unlock line counts what its pips count. With a meter, the stars since the last unlock
- * reached out of the stars between it and the next ("★ 2/9 to unlock Dusk"); without one (no
- * pips, or too many to draw), the record's total against the threshold, as before.
- */
-export function unlockWords(next: {
-  got: number;
-  need: number;
-  name: string;
-  pips?: number;
-  lit?: number;
-}): string {
-  const meter = !!next.pips && next.pips <= UNLOCK_PIPS_MAX;
-  return t('flow.reward.unlockNext', {
-    got: meter ? (next.lit ?? 0) : next.got,
-    need: meter ? next.pips! : next.need,
-    name: next.name,
-  });
-}
-
-/** feel27: the most unlock pips the reward draws; a longer stretch shows the line alone. */
-export const UNLOCK_PIPS_MAX = 14;
+/** fix30a: the unlock line lives in ui/words.ts, so the replay card says it the same way. */
+export { UNLOCK_PIPS_MAX, unlockWords } from '../../ui/words';

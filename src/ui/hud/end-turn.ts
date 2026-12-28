@@ -51,7 +51,7 @@ export function mountEndTurn(hud: HudCore): void {
   hud.toll = null;
   hud.playTurn = null;
   hud.playHits = 0;
-  const endWord = h('span', {}, t('hud.end.word'));
+  const endWord = h('span', { class: 'sw-end__word' }, t('hud.end.word'));
   const endSub = h('span', { class: 'sw-end__sub' });
   // Read aloud, the word and the line under it are two phrases ("End turn, 1 house hit"), never
   // one run-on ("End turn1 house hit", uxa11y #13). The comma is for the ear only.

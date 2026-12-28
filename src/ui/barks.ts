@@ -225,7 +225,7 @@ export const HERO_NAME: Readonly<Record<WrightId, string>> = heroMap((h) => h.na
 
 const CSS = `
 .sw-bark { position: fixed; left: 50%; top: var(--sw-bark-top, 66px); z-index: 30;
-  transform: translate(-50%, -4px); max-width: min(92vw, 360px); box-sizing: border-box;
+  transform: translate(-50%, -4px); width: max-content; max-width: min(92vw, 360px); box-sizing: border-box;
   display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 20px;
   background: var(--sc-glass-solid, rgba(16, 28, 32, 0.92)); border: 2px solid var(--sc-line, #060f12);
   /* polish14: the glass is 97 % opaque, and the help line under the pill read faintly through
@@ -240,8 +240,11 @@ const CSS = `
 .sw-bark__face { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--sc-hero);
   border: 2px solid var(--sc-line, #060f12); overflow: hidden; }
 .sw-bark__face svg { display: block; width: 100%; height: 100%; }
-.sw-bark__name { font-family: var(--sw-font-display, inherit); font-weight: 900; color: var(--sc-hero); }
-.sw-bark__line { overflow: hidden; text-overflow: ellipsis; }
+.sw-bark__name { flex: none; font-family: var(--sw-font-display, inherit); font-weight: 900; color: var(--sc-hero); }
+/* fix30a (panel23f-b #2: at Larger text "Down the hole. Mind your …" was cut): the line wraps to a
+   second line in the pill rather than lose its end; the name stays on one. */
+.sw-bark__line { min-width: 0; white-space: normal; overflow-wrap: anywhere; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 ${heroCss('.sw-bark[data-who="$"]', '--sc-hero: var(--sc-$, $ui);')}
 @media (prefers-reduced-motion: reduce) { .sw-bark, .sw-bark[data-on] { transform: translate(-50%, 0); } }
 /* polish14: the pill sits on the help line; its words would peek out at both ends, so they step

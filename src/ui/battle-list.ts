@@ -20,7 +20,7 @@ import type { BattleState, BonusDef } from '../rules/types';
 import { TOKENS } from './carnival';
 import { iconSvg } from './glyphs';
 import { type OneMoreView, oneMoreCard } from './one-more';
-import { bonusLine } from './words';
+import { bonusLine, unlockWords } from './words';
 
 /** The shipped words (text.json `levels`), for a pack that has none. */
 export const LEVELS_FALLBACK: LevelsText = {
@@ -212,7 +212,9 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
   for (const r of opts.list) {
     const sec = mk(doc, 'section', 'sw-levels__region');
     sec.dataset.region = r.id;
-    sec.append(mk(doc, 'h3', 'sw-levels__rname', r.name));
+    // fix30a (panel23f-b): the header goes through copy. The region's name is already the
+    // locale's (content.es.json: proper names stay English, without "The", D-084).
+    sec.append(mk(doc, 'h3', 'sw-levels__rname', t('words.regionHeader', { name: r.name })));
     for (const b of r.battles) {
       const name = mk(doc, 'span', 'sw-levels__name', b.name);
       if (b.boss) name.append(mk(doc, 'span', 'sw-levels__boss', w.boss));
@@ -338,7 +340,7 @@ export function decorateReplayResult(
   note: { best: number; improved: boolean; before?: number } | null,
   words: LevelsText = LEVELS_FALLBACK,
   battle: BattleState | null = null,
-  unlock: { got: number; need: number; name: string } | null = null,
+  unlock: { got: number; need: number; name: string; pips?: number; lit?: number } | null = null,
 ): boolean {
   const panel = doc.querySelector<HTMLElement>('.sw-result');
   if (!panel) return false;
@@ -414,7 +416,7 @@ export function decorateReplayResult(
   // fix26d (panel23d: "the replay result has no unlock progress"): a won replay says how far the
   // stars are from the next unlock, as the first clear's reward does ("★ 14/15 to unlock Dusk").
   if (unlock && battle?.phase === 'won') {
-    const line = mk(doc, 'p', 'sw-replay-unlock', t('flow.reward.unlockNext', unlock));
+    const line = mk(doc, 'p', 'sw-replay-unlock', unlockWords(unlock));
     line.dataset.testid = 'replay-unlock-next';
     const at =
       panel.querySelector('[data-testid="replay-bonus"]') ??

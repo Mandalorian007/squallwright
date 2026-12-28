@@ -161,3 +161,29 @@ describe('daily card words come from text.daily', () => {
     card.dispose();
   });
 });
+
+describe('fix30a: the card names a missed bonus', () => {
+  const missed = t('battle.bonus.missed', { goal: 'Push a Drowned into a chasm' });
+  it('under two stars, the missed goal; none at three stars or with none given', () => {
+    const two = mountDailyCard(document.createElement('div'), {
+      result: result({ stars: 2 }),
+      number: 1,
+      missed,
+    });
+    expect(two.el.querySelector('[data-testid="daily-missed"]')?.textContent).toBe(missed);
+    two.dispose();
+    const three = mountDailyCard(document.createElement('div'), {
+      result: result({ stars: 3 }),
+      number: 1,
+      missed,
+    });
+    expect(three.el.querySelector('[data-testid="daily-missed"]')).toBeNull();
+    three.dispose();
+    const plain = mountDailyCard(document.createElement('div'), {
+      result: result({ stars: 2 }),
+      number: 1,
+    });
+    expect(plain.el.querySelector('[data-testid="daily-missed"]')).toBeNull();
+    plain.dispose();
+  });
+});

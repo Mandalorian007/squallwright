@@ -73,9 +73,17 @@ ${LARGER} ${PL} .sw-alm__band { --sw-text-floor: ${CAPPED_FLOOR_PX}px; }
 /* The fixed-size buttons (CONFIRM, END TURN) keep their capped faces: a 15 px floor clipped
    CONFIRM's "Can take back" line at 375x667 and 390x844 (a11y23). */
 ${LARGER} ${PP} .sw-abil__confirm, ${LARGER} ${PP} .sw-end { --sw-text-floor: 0px; }
+/* fix30a: a help line that would still be cut at the floor steps it down (readout.ts data-fit). */
+${LARGER} ${PP} .sw-read[data-fit="1"] { --sw-text-floor: 13.5px; }
+${LARGER} ${PP} .sw-read[data-fit="2"] { --sw-text-floor: 12px; }
 /* Spanish's longer weather card ("Próximo: Lluvia") spilled the portrait top bar at a 15 px floor
    (fix25a, 375x667 and 390x844): there it keeps its capped sizes. */
 ${LARGER}[data-locale]:not([data-locale="en"]) ${PP} .sw-alm { --sw-text-floor: 0px; }
+/* fix30a: at Larger text, a turn box carrying the bonus pill ("★Chasm drop 0/2") leaves the
+   weather card 68 px inside, and its wrapped lines ("Rain / On puddles / → Next: Wind") spilled
+   at 390x844. There the forecast line gives way, as the band does to the goal line on a 360 px
+   phone; the card's sheet, a tap away, still has it. */
+${LARGER} ${PP} .tc-region[data-region="top"]:has(.sw-turn__bonus:not([hidden])) .sw-alm__then { display: none; }
 /* The floor is for read chrome only: board badges (spawn words, scaled to their tile) and the
    landscape turn box's small "Boss" line keep their drawn sizes (i18n22 xx, fix26b e2e). */
 .sw-bdg, ${PL} .sw-turn__boss { --sw-text-floor: 0px; }
@@ -489,6 +497,10 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-end > .sw-end__btn,
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-end > .sw-abil__confirm { font-size: 14px; line-height: 1;
   letter-spacing: 0; padding: 2px; }
+/* fix30a (panel23f-b: "¿TERMINAR TURNO?" was clipped): the button's word may wrap to two lines,
+   balanced, rather than run past the button's edge. */
+:root[data-locale]:not([data-locale="en"]) ${PP} .sw-end__btn > .sw-end__word { white-space: normal;
+  text-wrap: balance; max-width: 100%; overflow-wrap: anywhere; }
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-end__sub,
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-abil__confirm-sub { font-size: 10px; line-height: 1.05;
   white-space: normal; overflow: visible; text-overflow: clip; }
@@ -565,6 +577,11 @@ button.sw-turn__bonus { border: 0; cursor: pointer; pointer-events: auto; }
 ${PP} button.sw-turn__bonus { border-top-width: 28px; border-bottom-width: 3px; margin: -28px 0 -3px; }
 /* At Larger (130%) text the pill sits lower in a fuller turn box: the 3 px down would spill the box, and 28 up already reaches 44 px. */
 ${LARGER} ${PP} button.sw-turn__bonus { border-bottom-width: 0; margin-bottom: 0; }
+/* fix30a (panel23f-b #2: at Larger text the earned "★✓" pill's lower half sat under the bar below):
+   the stars' row was a 24 px line for 15 px stars, and the three lines ran 61 px in the 48 px box.
+   The row takes its stars' height and the pill a tight line, so the box holds all three. */
+${LARGER} ${PP} .sw-turn__stars { --tc-text-scale: 1; font-size: 15px; line-height: 1; }
+${LARGER} ${PP} .sw-hud button.sw-turn__bonus, ${LARGER} ${PP} button.sw-turn__bonus { line-height: 1.05; }
 ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
   margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
 /* fix29a (panel23e #1): the done/missed tones ('.sw-chip[data-tone]', the landscape done rule) set
@@ -638,7 +655,6 @@ ${PL} .sw-turn__bonus[data-state="done"] { background: var(--sc-heal); color: va
 .sw-turn__level[hidden] { display: none; }
 .sw-turn__level { display: block; font-family: var(--sw-font-body); font-size: 10px; font-weight: 900; line-height: 1.1;
   letter-spacing: 0.04em; text-transform: uppercase; color: #f2b48a; white-space: nowrap; }
-${PP} .sw-turn__level { grid-column: 1 / -1; }
 /* fix26b (panel23d #2): landscape showed neither the stars in reach nor the battle's name (portrait
    reads both in its badge). fix26c: the stars sat as a tab under the turn box, on the first hero
    card's top border; they now sit left of the turn box under the bonus chip (the third star's goal
@@ -666,6 +682,19 @@ ${PP} .sw-turn__bonus[data-state="pending"] { background: rgba(6, 15, 18, 0.55);
 ${PP} .sw-turn__bonuslabel { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 ${PP} .sw-turn__head, ${PP} .sw-turn__aim { grid-column: 1 / -1; }
 ${PP} .sw-turn__text:has(.sw-turn__bonus:not([hidden])) .sw-turn__aim { display: none; }
+/* fix30a (panel23f-a: the TEMPEST tag, a fourth line, was cut under the bar below on battle 3):
+   upright it sits beside the stars, on their row, so the box keeps three lines. A boss fight has
+   no stars row: there the tag keeps a row of its own (its turn line is one line). */
+${PP} .sw-turn__stars { grid-column: 1; grid-row: 1; }
+${PP} .sw-turn__text:has(.sw-turn__level:not([hidden])) { grid-template-columns: auto auto; column-gap: 4px; }
+${PP} .sw-turn__level { grid-column: 2; grid-row: 1; justify-self: start; line-height: 1; }
+/* A tag, not read chrome: at Larger text a 15 px floor made it and the stars beside it wider than
+   the turn line, and squeezed the weather card (360x640). Both keep their drawn sizes there. */
+${LARGER} ${PP} .sw-turn__level, ${LARGER} ${PP} .sw-turn__text:has(.sw-turn__level:not([hidden])) .sw-turn__stars {
+  --tc-text-scale: 1; --sw-text-floor: 0px; }
+${LARGER} ${PP} .sw-turn__level { font-size: 11px; }
+${PP} .sw-turn__text:has(.sw-turn__boss:not([hidden])) .sw-turn__level { grid-column: 1 / -1; grid-row: auto;
+  justify-self: center; }
 /* fix25a: "Bonus ★ earned", a brief stamp over the board the moment the goal is met. */
 .sw-bonus-stamp { position: fixed; left: 50%; top: 34%; z-index: 31; pointer-events: none;
   transform: translate(-50%, -50%) rotate(-4deg); padding: 6px 16px; border-radius: 14px;
