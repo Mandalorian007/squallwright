@@ -123,6 +123,29 @@ describe('Battles list (levels21)', () => {
     }
   });
 
+  // fix26d (panel23d): a won replay shows the stars' progress to the next unlock; a loss doesn't.
+  it('shows "★ got/need to unlock …" on a won replay, under the bonus line', () => {
+    const unlock = { got: 14, need: 15, name: 'Dusk' };
+    for (const phase of ['won', 'lost'] as const) {
+      const panel = document.createElement('div');
+      panel.className = 'sw-panel sw-result';
+      panel.innerHTML =
+        '<h2 class="sw-panel__title">Shore cleared</h2>' +
+        '<button data-testid="result-continue">Continue</button>';
+      document.body.append(panel);
+      const bonus = { kind: 'fallKill', n: 1, count: 1, done: true };
+      const battle = { turn: 3, turnLimit: 5, phase, bonus, stats: {} };
+      decorateReplayResult(document, { best: 2, improved: false }, words, battle as never, unlock);
+      const line = panel.querySelector('[data-testid="replay-unlock-next"]');
+      if (phase === 'lost') expect(line).toBeNull();
+      else {
+        expect(line?.textContent).toBe(t('flow.reward.unlockNext', unlock));
+        expect(line?.previousElementSibling?.getAttribute('data-testid')).toBe('replay-bonus');
+      }
+      document.body.replaceChildren();
+    }
+  });
+
   // flow23 (panel23 #9): a win short of three stars offers the replay for all three.
   it('reads "Replay for ★★★" on a win with fewer than three stars', () => {
     for (const [stars, label] of [
