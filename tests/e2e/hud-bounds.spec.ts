@@ -99,6 +99,14 @@ async function inBounds(page: Page, width: number, height: number, what: string)
     expect(b.y + b.h, at).toBeLessThanOrEqual(height + 0.5);
     expect(Math.min(b.w, b.h), at).toBeGreaterThanOrEqual(43.5);
   }
+  // fit34: and none lies under another control (what a tap on its middle and corners lands on).
+  const covered = await page.evaluate(() =>
+    (window as unknown as { __swOverflows(): unknown[] })
+      .__swOverflows()
+      .map(String)
+      .filter((l) => l.includes('covered by')),
+  );
+  expect(covered, what).toEqual([]);
 }
 
 for (const [width, height] of VIEWPORTS) {

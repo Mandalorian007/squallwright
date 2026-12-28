@@ -97,6 +97,7 @@ export function mountRender(hud: HudCore): void {
     hud.renderEnd();
     hud.renderReadout();
     fitRail();
+    fitEnd();
     renderHighlight();
     // The commands may have grown under an open card: it moves off them (hud5).
     hud.placeInspect();
@@ -262,6 +263,37 @@ export function mountRender(hud: HudCore): void {
     }
   }
 
+  /**
+   * fit34 (panel23i-b: "FIN DEL TURNO / 2 golpes a casas" at 667x375, Larger text, grew up out of
+   * its 50 px slot and covered Hint whole). On a phone on its side End turn has a fixed slot at
+   * the foot of the right column, and a two-line word over a two-line count needs more. The
+   * button keeps its foot and grows up; Undo, Restart and Hint step up by as much, into the gap
+   * the column keeps under the heroes' cards, so no button ever lies over another.
+   */
+  /** The lip a button's shadow keeps under it: rows this close already sit flush today. */
+  const END_LIP = 4;
+  function fitEnd(): void {
+    const ctl = hud.controls;
+    if (ctl.style.translate) ctl.style.translate = '';
+    hud.end.removeAttribute('data-fit');
+    if (!hud.landscape()) return;
+    const shown = (e: Element): boolean => e.getClientRects().length > 0;
+    const top = [hud.endFc, hud.endBtn, hud.confirmBtn].find(shown);
+    const row = [...ctl.querySelectorAll('button')].filter(shown);
+    if (!top || row.length === 0) return;
+    const foot = Math.max(...row.map((e) => e.getBoundingClientRect().bottom));
+    const over = (): number => foot - top.getBoundingClientRect().top;
+    if (over() <= END_LIP) return;
+    const room = Math.floor(
+      ctl.getBoundingClientRect().top - hud.units.getBoundingClientRect().bottom - END_LIP,
+    );
+    // No room to step that far up (640x360): the count under the word goes, as the readout line
+    // already carries the forecast on a screen this short.
+    if (over() > room) hud.end.setAttribute('data-fit', 'tight');
+    const lift = Math.min(Math.ceil(over()), room);
+    if (lift > 0) ctl.style.translate = `0 ${-lift}px`;
+  }
+
   // polish32 (panel23h-a #1): the fit was judged only at a render, so a text size picked mid-battle
   // (or a face that loaded late) left it judged at the old size: the landscape card shed its
   // "Next" line at Larger and never took it back. It is judged again when either changes.
@@ -270,11 +302,20 @@ export function mountRender(hud: HudCore): void {
   if (typeof MutationObserver !== 'undefined' && root) {
     const watch = new MutationObserver(() => {
       if (hud.disposed) watch.disconnect();
-      else requestAnimationFrame(() => !hud.disposed && fitRail());
+      else
+        requestAnimationFrame(() => {
+          if (hud.disposed) return;
+          fitRail();
+          fitEnd();
+        });
     });
     watch.observe(root, { attributes: true, attributeFilter: ['data-sw-text', 'data-locale'] });
   }
-  void doc?.fonts?.ready.then(() => !hud.disposed && fitRail());
+  void doc?.fonts?.ready.then(() => {
+    if (hud.disposed) return;
+    fitRail();
+    fitEnd();
+  });
 
   // ---- Tutorial highlight (D-023) ----
   hud.hlEl = null;

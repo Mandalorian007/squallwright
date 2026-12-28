@@ -69,6 +69,12 @@ ${LT} ${PL} .sw-glass .sw-label.sw-glass__label { --tc-text-scale: 1; letter-spa
 ${LT} ${PL} .sw-wcard__name { --tc-text-scale: 1; }
 ${LT} ${PL} .sw-wcard__state { --tc-text-scale: 1; white-space: normal; }
 ${LT} ${PL} .sw-abil__head > .sw-abil__who { white-space: normal; overflow: visible; --tc-text-scale: 1; line-height: 1.05; }
+/* fit34: End turn and Confirm in the side column keep tight lines, so a wrapped word and a
+   wrapped count stay near their 50 px slot. */
+${PL} .sw-end > .sw-end__btn, ${PL} .sw-end > .sw-abil__confirm { line-height: 1; }
+${PL} .sw-end__sub, ${PL} .sw-end .sw-abil__confirm-sub { line-height: 1.05; }
+${LT} ${PL} .sw-end > .sw-end__btn, ${LT} ${PL} .sw-end > .sw-abil__confirm { --tc-text-scale: 1; }
+${PL} .sw-end[data-fit="tight"] .sw-end__sub, ${PL} .sw-end[data-fit="tight"] .sw-abil__confirm-sub { display: none; }
 ${LT} ${PL} .sw-ctl .sw-hb { --tc-text-scale: 1; }
 ${LT}[data-locale] ${PL} .sw-ctl .sw-ctl__lines, ${LT} ${PL} .sw-ctl .sw-ctl__lines { --tc-text-scale: 1; line-height: 1.05; overflow: visible; overflow-wrap: anywhere; }
 ${LARGER} ${PP} .tc-region[data-region="top"], ${LARGER} ${PP} .tc-region[data-region="captionLane"],
@@ -529,6 +535,12 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-end__sub,
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-abil__confirm-sub { font-size: 10px; line-height: 1.05;
   white-space: normal; overflow: visible; text-overflow: clip; }
+/* fit34 (panel23i-b): the same button on a phone on its side. Its slot is 50 px and the column
+   100 px, so "FIN DEL TURNO" over "2 golpes a casas" is two lines twice: set tight and a size
+   down, it stays short enough for the controls over it to step clear (hud/render.ts fitEnd). */
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-end > .sw-end__btn,
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-end > .sw-abil__confirm { font-size: 15px; letter-spacing: 0; }
+:root[data-locale]:not([data-locale="en"]) ${PL} .sw-end__btn > .sw-end__word { text-wrap: balance; max-width: 100%; }
 :root[data-locale]:not([data-locale="en"]) ${PL} .sw-ctl .sw-ctl__lines { font-size: 12px; line-height: 1.05;
   overflow: visible; overflow-wrap: anywhere; }
 /* fix26b: Tempest drops the Hint, and es "Último paso" spilled its narrow Undo at 640x360. */

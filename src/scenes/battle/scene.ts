@@ -44,20 +44,59 @@ const DAILY_STYLE = `
 @media (max-height: 500px) and (orientation: landscape) {
   .tc-overlay .sw-panel.sw-result.sw-result--daily { width: min(600px, calc(100vw - 120px));
     max-width: none; }
-  .sw-result--daily .swdc { display:grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap:12px; align-items:start; }
-  .sw-result--daily .swdc__kicker { grid-column:1; grid-row:1; }
-  .sw-result--daily .swdc__title { grid-column:1; grid-row:2; font-size:24px; margin:2px 0 6px; }
-  .sw-result--daily .swdc__stats { grid-column:1; grid-row:3; margin:0; }
+  /* fit34: two columns that fill in reading order (the name, stars and stats; then the text to
+     share, the buttons and the streak). The old fixed grid had no place for the stars or the
+     missed-bonus line, which fell out under the buttons. */
+  .sw-result--daily .swdc { display:block; column-count:2; column-gap:14px; }
+  .sw-result--daily .swdc > * { break-inside:avoid; }
+  .sw-result--daily .swdc__title { font-size:24px; margin:2px 0 4px; }
+  .sw-result--daily .swdc__stars { font-size:24px; margin:0 0 4px; }
+  .sw-result--daily .swdc__miss { font-size:12px; margin:0 0 6px; }
+  .sw-result--daily .swdc__stats { margin:0; }
   .sw-result--daily .swdc__stat { padding:3px 6px; }
   .sw-result--daily .swdc__stat b { font-size:18px; }
   .sw-result--daily .swdc__stat span { font-size:10px; letter-spacing:0.03em; }
-  .sw-result--daily .swdc__share { grid-column:2; grid-row:1 / span 2; margin:0; font-size:12px;
-    line-height:1.3; }
-  .sw-result--daily .swdc__legend { grid-column:2; grid-row:3; margin:4px 0 0; font-size:11px; }
-  .sw-result--daily .swdc__row { grid-column:1; grid-row:4; margin-top:8px; }
-  .sw-result--daily .swdc__streak { grid-column:2; grid-row:4; margin:8px 0 0; align-self:center;
-    font-size:12px; line-height:1.3; }
+  .sw-result--daily .swdc__share { break-before:column; margin:0; font-size:12px; line-height:1.3; }
+  .sw-result--daily .swdc__legend { margin:4px 0 0; font-size:11px; }
+  .sw-result--daily .swdc__row { margin-top:6px; }
+  :root[data-sw-text] .sw-result--daily .swdc button { --tc-text-scale:1; padding:0 8px; }
+  .sw-result--daily .swdc__share { padding:6px 10px; }
+  .sw-panel.sw-result--daily .sw-panel__row .sw-hb.sw-hb--primary { min-height:52px; }
+  .sw-result--daily .swdc__streak { margin:4px 0 0; font-size:12px; line-height:1.3; }
+}
+/* fit34 (panel23i-b: at 360x640 with Larger text Continue sat at y 639-699, under the fold, with
+   nothing to say the card went on). Continue is now the card's foot and never leaves the screen:
+   the panel stops scrolling and the daily card scrolls inside it when it is taller than the
+   room. On a short phone the card's small print (date line, the text that Copy takes, the key to
+   the squares, the stat labels) keeps its Normal size so the whole card fits; where it still
+   cannot (a long language at Larger text), a fade and an arrow over the foot say there is more. */
+.tc-panel:has(> .sw-result--daily) { display:flex; flex-direction:column; overflow:hidden; }
+.sw-panel.sw-result--daily { min-height:0; flex:0 1 auto; }
+.sw-result--daily > .sw-panel__row { flex:none; }
+.sw-result--daily .sw-daily { position:relative; flex:0 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto;
+  overscroll-behavior:contain; }
+.sw-result--daily .sw-daily > * { flex-shrink:0; }
+.sw-result--daily .sw-daily[data-more]::after { content:'\\25BE'; position:sticky; bottom:0; flex:none; height:34px;
+  margin-top:-42px; display:flex; align-items:flex-end; justify-content:center; font-size:22px; line-height:1;
+  color:var(--sc-gold, #ffc83d); text-shadow:0 2px 0 rgba(2, 8, 10, 0.9); pointer-events:none;
+  background:linear-gradient(to bottom, transparent, var(--sc-glass-solid, #14262b) 55%); }
+@media (orientation: portrait) and (max-height: 700px), (orientation: landscape) and (max-height: 500px) {
+  :root[data-sw-text] .sw-result--daily :is(.swdc__kicker, .swdc__share, .swdc__legend, .swdc__stat span, .swdc__miss) {
+    --tc-text-scale: 1; }
+  :root[data-sw-text] .sw-result--daily .swdc__streak { --tc-text-scale: 1.1; }
+  :root[data-sw-text] .sw-result--daily .swdc button { --tc-text-scale: 1.1; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .sw-panel.sw-result--daily, .sw-result--daily .sw-daily { gap:6px; }
+  .sw-result--daily .swdc__title { margin:2px 0 6px; }
+  .sw-result--daily .swdc__stars { margin-bottom:4px; }
+  .sw-result--daily .swdc__miss { margin-bottom:6px; }
+  .sw-result--daily .swdc__stats { margin-bottom:8px; }
+  .sw-result--daily .swdc__stat { padding:4px 6px; }
+  .sw-result--daily .swdc__share { margin-bottom:8px; padding:6px 10px; line-height:1.35; }
+  .sw-result--daily .swdc__legend { margin:-2px 0 8px; }
+  .sw-result--daily .swdc__streak { margin-top:6px; }
+  .sw-result--daily .swdc__streak--hook { line-height:1.3; }
 }
 /* In the battle: the Almanac's label says it is the Daily Squall, on every form factor. */
 .sw-daily-tag { color: var(--sw-lamp); }

@@ -779,6 +779,13 @@ const SCREENS5 = `
   :root[data-sw-text] .sw-run__win { padding-top: 4px; padding-bottom: 6px; }
   :root[data-sw-text] .sw-run__win > .sw-run__eyebrow { display: none; }
   :root[data-sw-text] .sw-run__extra { white-space: normal; }
+  /* fit34 (panel23i-b): the Spanish 2★ card ("Dos estrellas. La próxima vez: ...") stood 300 px
+     in the 232 the screen leaves it. Its counts (town, heroes, Drowned beaten) and the road keep
+     their Normal size, so the counts share one row; the lines a player reads keep Larger. */
+  :root[data-sw-text] .sw-run__tail, :root[data-sw-text] .sw-run__road { --tc-text-scale: 1; }
+  :root[data-sw-text] .sw-run__road { padding-top: 2px; padding-bottom: 2px; }
+  /* The foot's empty line still took a row gap over Continue. */
+  .sw-run__foot > .sw-run__next:empty { display: none; }
 }
 /* fix26b: a short portrait phone (360x640) at Larger text: the card sheds its eyebrow and its
    stars shrink a little, so Continue stays on screen. */
@@ -798,8 +805,10 @@ const SCREENS5 = `
 }
 /* polish32 (panel23h-b #1): whatever a card holds, its button is never off screen. On a short
    upright phone the card's row may shrink below its content and scroll inside (it was overflow
-   hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it. */
-@media (orientation: portrait) and (max-height: 700px) {
+   hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it.
+   fit34 (panel23i-b: CONTINUAR cut by 9 px at 667x375, Larger text, Spanish): the same on a phone
+   on its side, where the whole screen used to scroll and took the button with it. */
+@media (orientation: portrait) and (max-height: 700px), (orientation: landscape) and (max-height: 460px) {
   .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
     grid-template-rows: auto minmax(0, 1fr) auto 0; }
   .sw-run[data-screen='reward'] .sw-run__center, .sw-run[data-screen='won'] .sw-run__center,
