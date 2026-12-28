@@ -643,7 +643,6 @@ ${PP} .sw-turn__bonus { grid-column: 1 / -1; margin: 0; font-size: 12px; padding
   max-width: 100%; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.22); }
 ${PP} .sw-turn__bonus[data-state="pending"] { background: rgba(6, 15, 18, 0.55); }
 ${PP} .sw-turn__bonuslabel { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-}
 ${PP} .sw-turn__head, ${PP} .sw-turn__aim { grid-column: 1 / -1; }
 ${PP} .sw-turn__text:has(.sw-turn__bonus:not([hidden])) .sw-turn__aim { display: none; }
 /* fix25a: "Bonus ★ earned", a brief stamp over the board the moment the goal is met. */
