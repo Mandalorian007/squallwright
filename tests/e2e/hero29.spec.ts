@@ -73,7 +73,7 @@ async function sluice(page: Page, query = ''): Promise<void> {
       }),
     );
   });
-  await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=hero29${query}`);
+  await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=29${query}`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
   // The board note (ice and rocks) goes on a tap; the practice line follows.
@@ -182,7 +182,7 @@ test.describe('es, reduced motion', () => {
         }),
       );
     });
-    await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=hero29&lang=es`);
+    await boot(page, `${DEV_URL}?scene=battle&map=sluice&seed=29&lang=es`);
     await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
     await idle(page);
     if ((await help(page).textContent()) === copy('cues.boardNote'))
@@ -211,7 +211,7 @@ test('Reedbeds: a frozen Drowned out of reach lights blue tiles to shatter it fr
       }),
     );
   });
-  await boot(page, `${DEV_URL}?scene=battle&map=reedbeds&seed=hero29`);
+  await boot(page, `${DEV_URL}?scene=battle&map=reedbeds&seed=29`);
   await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
   await idle(page);
   // Hesper's lance freezes a beetle (a move first if she needs one); then find the hero whose
