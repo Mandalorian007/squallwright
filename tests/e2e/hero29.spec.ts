@@ -194,3 +194,70 @@ test.describe('es, reduced motion', () => {
     await snap(page, '05-es-reduced-motion-390x844');
   });
 });
+
+test('Reedbeds: a frozen Drowned out of reach lights blue tiles to shatter it from', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await boot(page, DEV_URL);
+  await page.evaluate(() => {
+    const env = (d: unknown) => JSON.stringify({ v: 1, t: 0, d });
+    localStorage.setItem(
+      'thunderclap:squallwright:tutorial',
+      env({
+        version: 1,
+        seen: ['intents', 'select', 'move', 'ability', 'endTurn', 'throwPick', 'throwAim'],
+        finished: true,
+      }),
+    );
+  });
+  await boot(page, `${DEV_URL}?scene=battle&map=reedbeds&seed=hero29`);
+  await page.waitForFunction(() => (window as unknown as Win).__sw?.battle != null);
+  await idle(page);
+  // Hesper's lance freezes a beetle (a move first if she needs one); then find the hero whose
+  // walk sets the shatter up.
+  const found = await page.evaluate(async () => {
+    const { loadContent } = (await import('/src/content/index.ts' as string)) as {
+      loadContent(): unknown;
+    };
+    const { createRules } = (await import('/src/rules/index.ts' as string)) as {
+      createRules(c: unknown): {
+        applyAction(s: GameState, a: Action): { state: GameState; events: { type: string }[] };
+        legalActions(s: GameState): Action[];
+      };
+    };
+    const { setupsFor } = (await import('/src/scenes/setups.ts' as string)) as {
+      setupsFor(r: unknown, s: GameState, l: Action[], u: string): Setup[];
+    };
+    const rules = createRules(loadContent());
+    const s0 = (window as unknown as Win).__sw.battle!.state();
+    const moves = rules.legalActions(s0).filter((a) => a.type === 'move' && a.unit === 'hesper');
+    for (const mv of [null, ...moves]) {
+      const s1 = mv ? rules.applyAction(s0, mv).state : s0;
+      for (const a of rules.legalActions(s1)) {
+        if (a.type !== 'ability' || a.unit !== 'hesper') continue;
+        const r = rules.applyAction(s1, a);
+        if (!r.events.some((e) => e.type === 'freeze')) continue;
+        for (const hero of ['wren', 'osric']) {
+          const su = setupsFor(rules, r.state, rules.legalActions(r.state), hero);
+          if (su.some((x) => x.kind === 'shatter') && !su.some((x) => x.kind === 'drop'))
+            return { mv, a, hero, ability: su[0]!.ability };
+        }
+      }
+    }
+    return null;
+  });
+  expect(found, 'a freeze that leaves a shatter set-up').not.toBeNull();
+  for (const a of [found!.mv, found!.a]) {
+    if (!a) continue;
+    await page.evaluate((x) => (window as unknown as Win).__sw.battle!.dispatch(x), a);
+    await idle(page);
+  }
+  await page
+    .getByRole('button', { name: new RegExp(`^${heroName(found!.hero as 'wren' | 'osric')},`) })
+    .click();
+  await expect(help(page)).toHaveText(
+    copy('battle.setup.shatter', { what: abilityName(found!.ability as 'bolt' | 'gust') }),
+  );
+  await snap(page, '06-shatter-blue-tiles-390x844');
+});
