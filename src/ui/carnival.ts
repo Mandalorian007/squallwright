@@ -562,6 +562,8 @@ button.sw-turn__bonus { border: 0; cursor: pointer; pointer-events: auto; }
 .sw-hud button.sw-turn__bonus { background-clip: padding-box; border: 0 solid transparent;
   border-top-width: 25px; margin-top: -21px; }
 ${PP} button.sw-turn__bonus { border-top-width: 28px; border-bottom-width: 3px; margin: -28px 0 -3px; }
+/* At Larger (130%) text the pill sits lower in a fuller turn box: the 3 px down would spill the box, and 28 up already reaches 44 px. */
+${LARGER} ${PP} button.sw-turn__bonus { border-bottom-width: 0; margin-bottom: 0; }
 ${PL} button.sw-turn__bonus { border: 12px solid transparent; border-left-width: 0; border-right-width: 0;
   margin: 0; box-shadow: inset 0 0 0 2px rgba(6, 15, 18, 0.8); }
 /* A missed goal adds a "Missed" tag. Desktop: the tag wraps under the goal rather than widen the
