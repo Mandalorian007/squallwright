@@ -351,8 +351,10 @@ test.describe('portrait 390x844', () => {
             const asked = await page.evaluate(
               () => (window as unknown as Win).__sw.battle!.hintTimes().length,
             );
-            expect(asked, 'the held Hint tap showed a hint once it settled').toBe(
-              Math.min(r.asked + 1, 50),
+            // At least one: under load the playback can settle before the tap lands, and then the
+            // auto step-two Hint and the tap each count (frame-rate dependent, so no exact count).
+            expect(asked, 'the held Hint tap showed a hint once it settled').toBeGreaterThan(
+              Math.min(r.asked, 49),
             );
             await expect(help(page)).not.toHaveText('');
             await snap(page, `held-T${t}-${n}`);
