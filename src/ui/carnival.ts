@@ -515,9 +515,9 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
    ("On puddles") gives way to the goal line. */
 @media (max-width: 379px) {
   ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { display: none; }
-  /* gate37: at Larger text the forecast ("→ Frost") has under a word's width here and split
-     mid-word ("Fro/st"); it gives way too, and stays in the sheet. */
-  ${LT} ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__then { display: none; }
+  /* gate37: at Larger text with the Tempest tag the forecast ("→ Frost") has under a word's width
+     here and split mid-word ("Fro/st"); it gives way, and stays in the sheet. */
+  ${LT} ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])):has(.sw-turn__level:not([hidden])) .sw-alm__then { display: none; }
 }
 /* i18n22: another locale's words run longer ("En charcos", "Próximo: Lluvia"): the chip's two
    lines wrap and shrink instead of clipping. English keeps its one-line layout. */
