@@ -778,3 +778,47 @@ Easy-to-change pass: hero names, rule numbers in copy, map pools and threat colo
 - **Reward:** the unlock line comes first, then the bonus; the Tempest note drops its party clause once all three heroes have joined.
 - **Board:** the bonus pill has a rounded top at every size and its tab clears the turn box; spawn words keep off HP plates and units; ✓ marks step off other units' bodies; landscape road stops keep room for the won stop's pop.
 - **How to play:** blue tiles guard or shatter (en, es).
+
+## D-100 · The Hint reads ahead, and the bonus pill says where it leads (2026-12-28; gap33a, gap33b)
+- **Read-ahead:** the turn's ★ outlook and the first Hint plan are worked out in idle slices after playback settles, keyed by board state, so the first "Try X" tap reuses them. Same work-count budgets as D-097; on-demand and read-ahead results are the same (a vitest checks 8 dailies).
+- **Bonus pill:** a counted ★ goal shows "On track" or "At risk" from that outlook; upright, the tag takes the goal name's place. A polite live line says a change once.
+- **Fit and spacing:** at Larger text on a phone on its side the forecast sheds its band, then shortens its sentence, and goes only after both. Side-by-side neighbours push apart harder than front and back ones, and a unit short of its full step draws smaller.
+
+## D-101 · The Hint names every cost, the ★ note speaks once a turn (2026-12-28; hint34)
+- **Costs:** a Hint line names every hero its own step hurts ("Osric −1, Hesper −1."), from the same numbers as the chip, also on a winning blow.
+- **★ note:** said once a turn, then Hint taps show where at once; no outlook tag on the calm opening turn. A ★-only step on a turn whose reading misses the ★ is re-planned without it, so "Sets up ★" never meets a note saying the ★ is out of reach.
+- **End turn:** idle heroes are named ("Wren and Osric: nothing useful left."); the bare "Tap End turn." shows only when nobody is free.
+
+## D-102 · No control covers another, and the title is inert under panels (2026-12-28; fit34, cont34)
+- **Occlusion check:** `src/ui/covered.ts` probes every shown control at its centre and four inset corners inside `window.__swOverflows()`, so every e2e spec's end-of-test guard fails on a covered button. Points outside a control's own clip shape are skipped.
+- **Title under panels:** while any panel is up the title is inert and gives focus back to its opener, so nothing under a panel can be read, focused or tapped through (a tap on Continue had hit the Battles list's row behind it).
+- **Continue:** `continuePlan()` in flow.ts is the one source for Continue's label and where it goes; `keepsRunSave()` names which battles may touch the run save.
+- **Fit:** title, run result and daily result cards fit short phones at Larger text; Continue is always whole on screen; a fade and arrow show when a card has more below. Region map markers take only taps on their own shape.
+
+## D-103 · One "useful hero" rule for the Hint and End turn (2026-12-28; guard35, tidy36)
+- **One rule:** `usefulHero(plan)` in assist.ts decides which hero still has something useful to do. The End turn guard names only that hero, the command line agrees, and one tap ends the turn when the Hint says nothing is useful. End turn's quiet or loud look reads the same rule: with nothing useful left it is the loud, ready button.
+- **★ note:** skipped when the step itself earns the ★. At most one bonus line ("bonus-say"), owned by the battle and removed at its end; never on the title.
+- **Copy:** Spanish articles come from the unit name ("a la draga", "del Ancla"). The last free hero's step and "No hero can act" lines name the house the turn's end will hit. Repeat Hint taps on one board name the same hero.
+
+## D-104 · Focus goes back to its opener; colour-blind share squares (2026-12-28; focus35, title36)
+- **Focus:** closing How to play, Settings, Battles or Records (Escape, Done or a tap) returns focus to the button that opened it. Enter on the canvas never starts a battle. A language change reloads with Settings open again, focus on the language picked (a one-shot note in the engine save store, slot `langback`).
+- **Share:** with colour-blind mode on, the Daily share row uses 🟦 🟨 🟥 (they differ in hue and brightness for the common kinds of colour blindness; 🟩🟧🟥 read as one colour under deuteranopia), with a matching legend. ⬛ stays "not reached".
+- **Layout:** the streak badge sits above the Daily label; the Settings footer never covers the list, and keyboard-focused rows scroll into view; landscape control labels never hyphenate. A tap on a held or shut region says why.
+
+## D-105 · One name per ability; the ★ note names who can earn it (2026-12-28; words36)
+- **Names:** Bolt, Gust and Rime everywhere a player reads an ability (picker, card, Daily pill, bonus goal, ★ need, tips, story); no "zap" or "throw" left in the copy. Spanish keeps its own set.
+- **★ note:** names the one hero who can earn the goal ("by Wren"), and names no hero when none can.
+- **Idle lines:** "Nothing useful left" lines end "Tap End turn." One wording for a win without the ★: "Wins, no ★."
+- **Settings:** landscape Settings shows a fade and chevron while more of the list is below; pointer focus is never scrolled into view (keyboard focus still is), so a tap at the list's edge does not scroll its button away.
+
+## D-106 · Panels over the badge; HUD labels never under 12 px (2026-12-28; title36)
+- **Stacking:** an open panel's host sits at z-index 10 in the panels layer, so the streak badge no longer draws over How to play, Settings, Records or Battles.
+- **Check:** `coveredPanels` in covered.ts, called from `__swOverflows`, names anything drawn over an open panel's card. It works from stacking contexts, not hit tests, since the badge lets taps through.
+- **HUD floor:** phone-landscape HUD labels are at least 12 px. When Undo's or Restart's word won't fit at 12 px (Spanish at 667 px) both show their icons; Move's second line stays at 12 px and goes when it won't fit.
+
+## D-107 · Barks step aside while a panel is open (2026-12-28; gate36)
+A hero's line (the win's "Well held") drew over the replay card. Barks speak to the board, so while a panel is open in their layer they are hidden (CSS `:has(> .tc-panel-host)` in barks.ts); they return when it closes.
+
+## D-108 · A tap acts on the button it went down and up on (2026-12-28; edge36)
+- **ownTap:** a touch's click is aimed again after the finger lifts, so a list that moved under the finger (a scroll, a sheet still rising) sent it to a row or a neighbour. In the Settings list, a trusted click that lands off the button where both pointerdown and pointerup happened, within 700 ms of the lift, is stopped and given to that button, once. Keyboard and screen-reader activation pass straight through. Unit test: `src/ui/settings-owntap.test.ts`.
+- **Tests settle first:** an e2e test that measures a tap point waits for `animationsDone` first; the edge-tap test had measured while the sheet was still rising (16 px) and missed the button.
