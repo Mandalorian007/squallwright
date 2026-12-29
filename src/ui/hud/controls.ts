@@ -78,6 +78,15 @@ export function mountControls(hud: HudCore): void {
       'aria-label': t('hud.controls.hint'),
       on: {
         click: () => {
+          // hint37 (panel23l-a #2: after a double kill's ★ a Hint tap 3.6 s on found the button
+          // switched off, the tap falling to the row): like a hero card (camera17), a tap while
+          // the player's own action plays out is held and runs once it settles, never lost.
+          if (hud.busy && hud.ownBusy) {
+            hud.pressAfter = () => {
+              if (hud.playing()) hud.emitExtra({ kind: 'hint' });
+            };
+            return;
+          }
           if (hud.playing()) hud.emitExtra({ kind: 'hint' });
         },
       },
@@ -126,7 +135,11 @@ export function mountControls(hud: HudCore): void {
           ? WRIGHT_NAME[ut]
           : t('hud.controls.move'),
     );
-    disable(hintBtn, !hud.playing());
+    // hint37: live through the player's own playback too (a press waits for the settle).
+    disable(
+      hintBtn,
+      !hud.playing() && !(hud.busy && hud.ownBusy && hud.battle()?.phase === 'player'),
+    );
     // depth24: Tempest plays without the Hint (its level line says so).
     show(hintBtn, b.difficulty !== 'tempest');
   }

@@ -132,6 +132,11 @@ export interface HintFocus {
   kind: HintPlan['kind'];
   /** hint9: ending the turn now loses a hero: the scene must not point at End turn. */
   doomed?: boolean;
+  /**
+   * hint37: the ★ note leading `text` ("Hint skips ★: needs …"), when this tap says it. The
+   * focus is then the move's own (pin, tiles, selection), as for a second tap.
+   */
+  note?: string;
 }
 
 /** The ability's one name (Bolt, Gust, Rime). */
@@ -228,9 +233,11 @@ function targetWords(
 ): string {
   const there = unitOn(state, a.x, a.y);
   // fix29b (panel23e-a: "Wren: Bolt Hesper" read as zapping a friend): a bolt aimed at a hero
-  // chains through her, so it says so.
+  // chains through her. hint37 (panel23l-a #1: "Bolt through Osric" still read as Osric being
+  // the target): the line names the tile ("Bolt Osric's tile"), and the gain that follows says
+  // why; the hero's own price comes after it.
   if (there && there.id !== a.unit && there.side === 'wright' && a.ability === 'bolt')
-    return t('hint.to.through', { name: unitShort(there.def) });
+    return t('hint.to.tileOf', { name: unitShort(there.def) });
   if (there && there.id !== a.unit) return nameOf(there);
   const b = state.battle;
   const tile = b?.tiles[a.y * (b?.width ?? 0) + a.x];
@@ -295,7 +302,7 @@ export function gains(plan: HintPlan, compact = false): string {
   // kill that is not the unit aimed at is named.
   if (g.kills === 1 && g.killedOther)
     out.push(t('hint.killsThe', { name: killName(g.killedOther) }));
-  else if (g.kills > 0) out.push(t('hint.kills', { n: g.kills }));
+  else if (g.kills > 0) out.push(t(compact ? 'hint.killsShort' : 'hint.kills', { n: g.kills }));
   // fix30a: a Drowned the coming turn sinks is set up, not killed: the cast's chips say "Hits for
   // 2 · freezes", and "Kills one." over them read as a promise the cast does not keep.
   else if ((g.setsUp ?? 0) > 0) out.push(t('hint.setsUp', { n: g.setsUp ?? 0 }));
@@ -408,17 +415,19 @@ export function describeHint(
     // not left for the last turn's "Wins, no ★".
     // words36 (panel23k-a #1): the ★ note never says "Try Osric" over a goal only Wren can
     // earn. It names the hero who can earn it ("… by Wren."), or no hero.
+    // hint37 (panel23l-a #3: the note was a tap of its own, with no pin, over Wren selected
+    // under a line about Osric): the same tap shows the move too, pin and all, with the note
+    // leading the move's own line. The scene marks the board as for a second tap.
     const kind = state.battle.bonus?.kind ?? '';
     const need = plan.bonusOut ? NEED[kind] : null;
-    const earner = need ? bonusHero(state, kind) : null;
+    if (need) {
+      const earner = bonusHero(state, kind);
+      const note = earner ? t('hint.tryOutBy', { need, hero: earner }) : t('hint.tryOut', { need });
+      const where = describeHint(state, { ...plan, bonusOut: false }, _confirm, 2);
+      if (where) return { ...where, text: `${note} ${where.text}`, note };
+    }
     return {
-      text: need
-        ? earner
-          ? t('hint.tryOutBy', { need, hero: earner })
-          : t('hint.tryOut', { need })
-        : plan.bonusBack
-          ? t('hint.tryBack', { who })
-          : t('hint.try', { who }),
+      text: plan.bonusBack ? t('hint.tryBack', { who }) : t('hint.try', { who }),
       unit: a.unit,
       tiles: [],
       select: { unit: a.unit, ability: null, armed: null },
@@ -439,9 +448,9 @@ export function describeHint(
     const ability = then ? (ABILITY[then.ability] ?? then.ability) : '';
     // polish31 (panel23g-a #4: "Move Osric to the arrow, then Gust." said nothing of why): a
     // shorter wording ("Move Osric there, then Gust.") leaves room for what it does.
-    const lines = then
-      ? [t('hint.moveThen', { who, ability }), t('hint.moveThenShort', { who, ability })]
-      : [t('hint.move', { who })];
+    // hint37 (panel23l-a #4: "Osric to the arrow, then Gust." was the one move line without
+    // "Move"): one wording; the gain's compact form ("Kills 2.") makes the room instead.
+    const lines = then ? [t('hint.moveThen', { who, ability })] : [t('hint.move', { who })];
     return {
       text: short(lines, plan, lastHero(state, a.unit)),
       unit: a.unit,
@@ -478,6 +487,15 @@ function andList(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? '';
   return t('hint.and', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
 }
+
+/**
+ * hint37 (panel23l-a #1): a Hint line is ten words at most, but its gain and its price are
+ * never the part dropped to fit: a line that keeps both may run to this many words. The worst
+ * case is a move-then line ("Move Wren to the arrow, then Bolt.", 7), a four-word gain and a
+ * house with three heroes ("House −1, Wren −1, Osric −1, Hesper −1."). The words are short: the
+ * read bar's two lines hold it (tests/e2e/hint37.spec.ts measures the line on the board).
+ */
+export const HINT_KEPT_WORDS = 19;
 
 /** The words in a line. */
 export const wordCount = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
@@ -531,6 +549,7 @@ function short(lines: readonly string[], plan: HintPlan, last = false): string {
     .split(/(?<=[.!])\s+/)
     .slice(1)
     .filter(Boolean);
+  const gain = !!(full || compact || rest.length);
   const tails = price
     ? [
         full && `${full} ${price}`,
@@ -541,12 +560,25 @@ function short(lines: readonly string[], plan: HintPlan, last = false): string {
       ].filter(Boolean)
     : [full, compact, ...rest];
   for (const tail of tails) {
+    // hint37 (panel23l-a #1: "Wren: Bolt through Osric. Osric −1, Hesper −1." over a Bolt that
+    // saved a house): a tail that is only the price never stands in for a gain the step has.
+    if (price && gain && (tail === price || tail === tight)) break;
     for (const line of lines) {
       const both = tail ? `${line} ${tail}` : line;
       if (wordCount(both) <= 10) return both;
     }
   }
-  return price ? `${lines.at(-1) ?? ''} ${tight || price}` : (lines.at(-1) ?? '');
+  // hint37: the benefit always leads the costs, even when the two run a word or two past ten:
+  // the shortest wording, its shortest gain, then the price.
+  const shortest = lines.at(-1) ?? '';
+  if (gain) {
+    const shortGain = [compact, full, ...rest]
+      .filter(Boolean)
+      .sort((x, y) => wordCount(x) - wordCount(y))[0];
+    const priceShort = tight && wordCount(tight) < wordCount(price) ? tight : price;
+    return [shortest, shortGain, priceShort].filter(Boolean).join(' ');
+  }
+  return price ? `${shortest} ${tight || price}` : shortest;
 }
 
 /** hint34: "Osric −1.", or "Osric −1, Hesper −1." for more than one; "" for none. */

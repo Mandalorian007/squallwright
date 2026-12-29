@@ -241,6 +241,9 @@ export function mountHint(scene: BattleCore): void {
       scene.lastDevice !== 'mouse',
       stage,
     );
+    // hint37: a tap that says the ★ note also shows where (describeHint gives the move's focus),
+    // so the board's pin and ghost show as for a second tap, and the next tap reads the same.
+    if (focus?.note) stage = 2;
     if (!focus) return scene.audio.cue('invalid');
     told = next;
     scene.inspect(null);

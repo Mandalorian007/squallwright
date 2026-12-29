@@ -62,9 +62,16 @@ describe('daily31: the Hint says when it sees no safe way to the bonus goal', ()
       // words36: the note names the one hero who can earn the ★, or no hero.
       const hero = bonusHero(state, kind);
       const need = t(`hint.need.${kind}`);
-      expect(f.text).toBe(hero ? t('hint.tryOutBy', { need, hero }) : t('hint.tryOut', { need }));
-      expect(f.text).toContain('★');
-      expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+      expect(f.note).toBe(hero ? t('hint.tryOutBy', { need, hero }) : t('hint.tryOut', { need }));
+      expect(f.note).toContain('★');
+      expect(wordCount(f.note ?? ''), f.note).toBeLessThanOrEqual(10);
+      // hint37 (panel23l-a #3): the same tap shows the move too: its line after the note, its
+      // tile pinned, its hero selected.
+      const where = describeHint(state, step({}), false, 2)!;
+      expect(f.text).toBe(`${f.note} ${where.text}`);
+      expect(f.tiles).toEqual(where.tiles);
+      expect(f.tiles.length).toBeGreaterThan(0);
+      expect(f.select?.unit).toBe(w.id);
     }
   });
 
