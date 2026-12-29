@@ -727,6 +727,7 @@
       "housesN": "{n} houses were hit",
       "houses": "Houses were hit",
       "totalAria": "{stars}: {got} of {of}",
+      "ariaOf": "{n} of {of} stars",
       "rowAria": "{replay} {name}: {n} of 3 stars",
       "bestAria": "{best}: {n} of 3"
     },
@@ -820,7 +821,8 @@
       "end": "the end of the run",
       "upgrade": "{region}, picking an upgrade",
       "reward": "{region}, battle {n} won",
-      "battle": "{region}, {battle}"
+      "battle": "{region}, {battle}",
+      "boss": "{region}, the boss: {battle}"
     },
     "regionsHeld": "{done} of {total} regions held",
     "upgradeShort": {
@@ -849,8 +851,8 @@
         "one": "# battle",
         "other": "# battles"
       },
-      "boss": "boss: {boss}",
-      "final": "final: {boss}",
+      "boss": "the last is the boss, {boss}",
+      "final": "the last is the final boss, {boss}",
       "weather": "Weather here",
       "held": "{name}: already won",
       "after": "{name}: after the others",
@@ -1922,7 +1924,23 @@
     "yourTurn": "Your turn",
     "theirTurn": "The Drowned move",
     "heroDown": "{name} DOWN",
-    "falls": "FALLS!"
+    "falls": "FALLS!",
+    "tag": {
+      "down": "DOWN!",
+      "freezes": "freezes",
+      "skips": "skips"
+    },
+    "aria": {
+      "freezes": "The weather freezes this hero at the end of the turn",
+      "stoppedFrozen": "Attack stopped: frozen before it strikes",
+      "stoppedGone": "Attack stopped: its Drowned is gone before it strikes",
+      "houseHits": "House hit {n} times",
+      "houseHit": "House will be hit",
+      "attackN": "Attack: {n} damage",
+      "attack": "Attack",
+      "done": "Done this turn",
+      "spawn": "Drowned rise here, then move"
+    }
   },
   "hook": {
     "streak": {

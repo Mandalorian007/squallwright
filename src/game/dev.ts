@@ -8,6 +8,7 @@
  * fields to `SwState` and levers to `DevHandle` as they need them; keep each one a plain read.
  */
 
+import { midWordBreaks } from '../ui/breaks';
 import { clippedText } from '../ui/clip';
 import { coveredButtons, coveredPanels, coveredWords } from '../ui/covered';
 import type { SwCtx } from './engine';
@@ -61,6 +62,8 @@ export function exposeOverflows(ctx: SwCtx): void {
     ...textOverflows(ctx.ui.layers.panels),
     // Text cut by overflow: hidden, an ellipsis or a line clamp (polish7, critic6 P2-2).
     ...clippedText([ctx.ui.layers.hud, ctx.ui.layers.layout, ctx.ui.layers.panels]),
+    // A word cut across two lines by a box too narrow for it (es37: "Juncale / s").
+    ...midWordBreaks([ctx.ui.layers.hud, ctx.ui.layers.layout, ctx.ui.layers.panels]),
     // One control laid over another (fit34): what a tap on each button would really land on.
     ...coveredButtons(document),
     // A badge drawn over a control's words (focus35): the title's streak flame over "REPLAY".

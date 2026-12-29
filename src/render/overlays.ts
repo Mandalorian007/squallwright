@@ -43,6 +43,14 @@ import type { BoardModel, UnitView } from './model';
 import { nudgeX, nudgeZ } from './nudge';
 import type { BoardBadge } from './overlays-dom';
 
+/**
+ * es37 (panel23l-b #2: "❄ freezes" on the Spanish board): the stopped chips' words, read through
+ * copy once (a language change reloads the page) and not per frame.
+ */
+let chipTags: { freezes: string; skips: string } | null = null;
+const chipTag = () =>
+  (chipTags ??= { freezes: t('juice.tag.freezes'), skips: t('juice.tag.skips') });
+
 /** calm16: how many spawn marks carry the "Drowned rise here next turn" words at once. */
 const SPAWN_NAMED_MAX = 2;
 
@@ -1353,7 +1361,8 @@ export class Overlays {
         out.push({
           kind: 'threat',
           stopped: 'frozen',
-          text: 'freezes',
+          chill: true,
+          text: chipTag().freezes,
           n: 0,
           x: c.x,
           y: c.y,
@@ -2467,7 +2476,7 @@ export class Overlays {
       out.unshift({
         kind: 'threat',
         stopped: 'frozen',
-        text: this.pvFrozen.has(id) ? 'skips' : '',
+        text: this.pvFrozen.has(id) ? chipTag().skips : '',
         n: 0,
         x: Math.round(u.x),
         y: Math.round(u.y),

@@ -81,14 +81,19 @@ button.sw-levels__row:active { transform: translateY(3px); }
 button.sw-levels__row:focus-visible { outline: 3px solid var(--sc-text); outline-offset: 3px; }
 .sw-levels__row[data-locked] { background: rgba(16, 28, 32, 0.72); box-shadow: none; border-style: dashed;
   border-color: rgba(185, 205, 202, 0.28); color: rgba(185, 205, 202, 0.6); }
-.sw-levels__name { flex: 1 1 auto; min-width: 0; font-family: var(--sc-font); font-weight: 800; font-size: 19px;
-  line-height: 1.1; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+/* es37 (panel23l-b #1, 360x640 Spanish at Larger: "Juncale/s", "La Compue/rta"): a name breaks only
+   between words. It is never narrower than its longest word; when that and the stars can't share
+   the row, the stars drop under the name, on the right. */
+.sw-levels__row { flex-wrap: wrap; row-gap: 2px; }
+.sw-levels__name { flex: 1 1 0; min-width: min-content; max-width: 100%; font-family: var(--sc-font);
+  font-weight: 800; font-size: 19px; line-height: 1.1; letter-spacing: 0.01em; overflow-wrap: break-word; }
+.sw-levels__tail { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .sw-levels__boss { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-weight: 800;
   letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; color: var(--sc-ink);
   background: var(--sc-soft); }
 .sw-levels__earn { display: block; margin-top: 2px; font-size: 13px;
   font-weight: 700; letter-spacing: 0.02em; color: var(--sc-gold); opacity: 0.85; }
-.sw-levels__lock { flex: none; font-size: 14px; font-weight: 600; }
+.sw-levels__lock { flex: none; margin-left: auto; font-size: 14px; font-weight: 600; }
 .sw-levels__stars { flex: none; display: flex; gap: 2px; }
 .sw-levels__star { display: block; color: rgba(185, 205, 202, 0.25); }
 .sw-levels__star[data-on] { color: var(--sc-gold); }
@@ -238,7 +243,10 @@ export function buildBattleList(doc: Document, opts: BattleListOptions): HTMLEle
           row.dataset.earn = '';
           name.append(mk(doc, 'span', 'sw-levels__earn', earnWords(b)));
         }
-        row.append(name, starRow(doc, b.best), go);
+        // es37: the stars and the arrow are one tail, so they drop under a long name together.
+        const tail = mk(doc, 'span', 'sw-levels__tail');
+        tail.append(starRow(doc, b.best), go);
+        row.append(name, tail);
         row.addEventListener('click', () => opts.onPick(b.id));
         sec.append(row);
       } else {

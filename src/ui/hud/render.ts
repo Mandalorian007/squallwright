@@ -247,7 +247,38 @@ export function mountRender(hud: HudCore): void {
   const FIT_STEPS = ['more', 'band', 'label', 'next', 'when', 'fx', 'short'] as const;
   /** polish32: the upright chip keeps its forecast: "Next:" goes, then the band ("RAIN / → Frost"). */
   const FIT_STEPS_UPRIGHT = ['label', 'band'] as const;
+  /**
+   * es37 (panel23l-b #3: "HELADA" read "HELA…" at 667x375, Spanish, Larger). On a phone on its
+   * side the weather's name is never cut: a name wider than its card sets a pixel smaller, down to
+   * NAME_SOFT; if it still won't fit, the glyph steps aside (the name says the weather) and the
+   * name takes its size back as far as the room allows, never under a readable NAME_MIN.
+   */
+  const NAME_SOFT = 15;
+  const NAME_MIN = 12;
+  function fitName(): void {
+    const name = hud.almanac.querySelector<HTMLElement>('.sw-alm__name');
+    hud.almanac.removeAttribute('data-tight');
+    if (!name) return;
+    name.style.fontSize = '';
+    if (!hud.landscape() || name.getClientRects().length === 0) return;
+    const cut = (): boolean => name.scrollWidth > name.clientWidth + 0.5;
+    const full = Number.parseFloat(getComputedStyle(name).fontSize);
+    const shrink = (min: number): void => {
+      let px = full;
+      while (cut() && px > min) {
+        px -= 1;
+        name.style.fontSize = `${px}px`;
+      }
+    };
+    shrink(NAME_SOFT);
+    if (!cut()) return;
+    name.style.fontSize = '';
+    hud.almanac.setAttribute('data-tight', '');
+    shrink(NAME_MIN);
+  }
+
   function fitRail(): void {
+    fitName();
     const rail = hud.almanac.parentElement;
     hud.almanac.removeAttribute('data-fit');
     if (!rail) return;
@@ -288,6 +319,13 @@ export function mountRender(hud: HudCore): void {
     const pair = [...hud.controls.querySelectorAll<HTMLElement>('.sw-hb:not(.sw-ctl__hint)')];
     for (const e of labels) e.style.fontSize = '';
     for (const b of pair) b.removeAttribute('data-fit');
+    // es37 (panel23l-b checks: Restart showed its icon alone in Spanish): an icon-only Undo or
+    // Restart (upright always, on its side when its word won't fit) still names itself on hover
+    // and long-press, the same words as its accessible name.
+    for (const b of pair) {
+      const name = b.getAttribute('aria-label');
+      if (name && b.title !== name) b.title = name;
+    }
     fitMove();
     if (!hud.landscape()) return;
     let icons = false;

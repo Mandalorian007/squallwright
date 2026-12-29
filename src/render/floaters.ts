@@ -13,6 +13,7 @@
  * place with no overshoot or rise; the screen shake, ribbon sweep and confetti are dropped.
  */
 import { sting } from '../audio/stings';
+import { t } from '../content/copy';
 import { THREAT_STD } from '../game/a11y/cb';
 import { prefersReducedMotion } from '../game/a11y/motion';
 import { FONT_DISPLAY } from '../game/fonts';
@@ -1093,7 +1094,7 @@ export function stampStars(el: HTMLElement, stars: number, of = 3, reduced = red
   ensureStyles(doc);
   el.classList.add('sw-stars');
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', `${stars} of ${of} stars`);
+  el.setAttribute('aria-label', t('words.stars.ariaOf', { n: stars, of }));
   el.replaceChildren();
   for (let i = 0; i < of; i++) {
     const b = doc.createElement('b');
