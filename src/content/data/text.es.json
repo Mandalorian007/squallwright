@@ -1117,7 +1117,7 @@
     "to": {
       "the": "al {name}",
       "name": "a {name}",
-      "through": "a través de {name}",
+      "tileOf": "a la casilla de {name}",
       "water": "al agua",
       "litTile": "a la casilla iluminada",
       "wet": "al suelo mojado"
@@ -1132,6 +1132,7 @@
     },
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
+    "killsShort": "{n, plural, one {Elimina a uno.} other {Elimina a #.}}",
     "killsThe": "Elimina {name}.",
     "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
     "costsHouse": "{n, plural, one {Cuesta una casa.} other {Cuesta # casas.}}",
@@ -1177,7 +1178,6 @@
     "approach": "Mueve a {who} a la flecha para acercarte.",
     "move": "Mueve a {who} a la flecha.",
     "moveThen": "Mueve a {who} a la flecha y luego {ability}.",
-    "moveThenShort": "{who} a la flecha y luego {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {

@@ -12,7 +12,7 @@ import { dailySetup } from '../game/daily/setup';
 import { createRules } from '../rules';
 import { createRng } from '../rules/rng';
 import type { GameState, UnitId } from '../rules/types';
-import { describeHint, wordCount } from '../ui/hint';
+import { describeHint, HINT_KEPT_WORDS, wordCount } from '../ui/hint';
 import { tutorialRunBattle } from './flow';
 import { peekWarn } from './peek';
 
@@ -126,7 +126,8 @@ describe('hint34: the hero price', () => {
       const text = describeHint(s, plan, true, 2)?.text ?? '';
       for (const [u, n] of want)
         if (!text.includes(`${nameOf(u)} −${n}`)) bad.push(`${d} ${text} (${u} −${n})`);
-      expect(wordCount(text), text).toBeLessThanOrEqual(10);
+      // hint37: the gain leads the price, both kept, so a line may run past ten words.
+      expect(wordCount(text), text).toBeLessThanOrEqual(HINT_KEPT_WORDS);
       // The words read as the chip reads: "Osric −1, Hesper −1".
       const said = peekWarn({ allies: [...want].map(([id, n]) => ({ id, n })) as never });
       if (!text.includes(said)) bad.push(`${d} ${text} (chip ${said})`);

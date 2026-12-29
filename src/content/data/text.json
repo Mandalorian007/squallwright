@@ -1133,7 +1133,7 @@
     "to": {
       "the": "the {name}",
       "name": "{name}",
-      "through": "through {name}",
+      "tileOf": "{name}'s tile",
       "water": "the water",
       "litTile": "the lit tile",
       "wet": "the wet ground"
@@ -1148,6 +1148,7 @@
     },
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "killsShort": "{n, plural, one {Kills one.} other {Kills #.}}",
     "killsThe": "Kills {name}.",
     "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "costsHouse": "{n, plural, one {Costs a house.} other {Costs # houses.}}",
@@ -1193,7 +1194,6 @@
     "approach": "Move {who} to the arrow to close in.",
     "move": "Move {who} to the arrow.",
     "moveThen": "Move {who} to the arrow, then {ability}.",
-    "moveThenShort": "{who} to the arrow, then {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {

@@ -13,6 +13,7 @@ import {
   describeHint,
   doomWords,
   gains,
+  HINT_KEPT_WORDS,
   type HintPlan,
   isDoomLine,
   wordCount,
@@ -266,7 +267,8 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
   it('polish31: a move-then step still says what it does', () => {
     const f = describeHint(state, step({ setsUp: 1 }, true))!;
     expect(f.text).toContain(t('hint.setsUp', { n: 1 }));
-    expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+    // hint37: one move wording ("Move … to the arrow, then …"), the gain kept past ten words.
+    expect(wordCount(f.text), f.text).toBeLessThanOrEqual(HINT_KEPT_WORDS);
   });
 
   it('polish31: a line whose own step hits a house says so, whatever else it does', () => {
@@ -274,7 +276,9 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
       for (const g of [{ housesHit: 1 }, { housesHit: 1, saved: 1 }, { housesHit: 2, kills: 1 }]) {
         const f = describeHint(state, step(g, move))!;
         expect(f.text, f.text).toContain(t('hint.costsHouse', { n: g.housesHit }));
-        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+        // hint37: the gain and the price are both kept, past ten words when they must be.
+        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(HINT_KEPT_WORDS);
+        if (g.saved) expect(f.text).toContain(t('hint.saves', { n: 1 }));
       }
     // Free of houses: never says it.
     expect(describeHint(state, step({ saved: 1 }))!.text).not.toContain(
@@ -288,10 +292,12 @@ describe('fix26a (panel23d bugs 1, 6): every hint line says its outcome, the bon
       for (const g of [{ saved: 1 }, { kills: 1 }, { housesHit: 1, saved: 1 }, {}]) {
         const f = describeHint(state, { ...step(g, move), cost: hurt })!;
         expect(f.text, f.text).toContain(t('hint.costsHero', { who, n: 1 }));
-        // With a house too, a two-step line has room only for "House −1, Wren −1.".
-        if (g.housesHit)
-          expect(f.text).toMatch(move ? /House −1, / : t('hint.costsHouse', { n: 1 }));
-        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(10);
+        // With a house too, the line has room only for "House −1, Wren −1." after the gain.
+        if (g.housesHit) expect(f.text).toMatch(/House −1, /);
+        // hint37: the gain leads the price, and neither is dropped to fit ten words.
+        if (g.saved) expect(f.text).toContain(t('hint.saves', { n: 1 }));
+        if (g.kills) expect(f.text).toContain(t('hint.kills', { n: 1 }));
+        expect(wordCount(f.text), f.text).toBeLessThanOrEqual(HINT_KEPT_WORDS);
       }
     // The panel's line: what it saves, then what it costs.
     expect(describeHint(state, { ...step({ saved: 1 }), cost: hurt })!.text).toMatch(

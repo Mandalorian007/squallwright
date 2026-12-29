@@ -73,7 +73,8 @@ describe('fix29b: the Hint only ever sends a hero to a tile she can walk to', ()
 });
 
 describe('fix29b (panel23e-a: "Wren: Bolt Hesper."): a bolt aimed at a hero chains through her', () => {
-  it('reads "Bolt through Hesper", in en and es', () => {
+  // hint37 (panel23l-a #1: "through Osric" read as Osric being the target): the tile is named.
+  it('reads "Bolt Hesper\'s tile", in en and es', () => {
     const state = battle('sluice', 'fix29b-0');
     const b = state.battle!;
     const heroes = b.units.filter((u) => u.side === 'wright');
@@ -90,7 +91,7 @@ describe('fix29b (panel23e-a: "Wren: Bolt Hesper."): a bolt aimed at a hero chai
     } as unknown as HintPlan;
     const f = describeHint(state, plan)!;
     const name = HEROES[friend.def as keyof typeof HEROES].name;
-    expect(f.text).toContain(t('hint.to.through', { name }));
-    expect(t('hint.to.through', { name: 'X' })).toBe('through X');
+    expect(f.text).toContain(t('hint.to.tileOf', { name }));
+    expect(t('hint.to.tileOf', { name: 'X' })).toBe("X's tile");
   });
 });

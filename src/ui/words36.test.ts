@@ -64,26 +64,27 @@ describe('words36: the ★ note names the hero who can earn the ★', () => {
   it('"needs a water Bolt kill" names Wren, never Osric, when Hint plays Osric', () => {
     const s = opening({ kind: 'chainKill', n: 2 });
     const f = describeHint(s, stepFor(s, 'osric', { bonusOut: true }), false, 1)!;
-    expect(f.text).toBe(
+    // hint37: the note leads the same tap's move line (`note`), which names the move's hero.
+    expect(f.note).toBe(
       t('hint.tryOutBy', { need: t('hint.need.chainKill'), hero: HEROES.wren.name }),
     );
-    expect(f.text).not.toContain(HEROES.osric.name);
+    expect(f.note).not.toContain(HEROES.osric.name);
   });
 
   it('"needs a chasm push" names Osric, never Wren, when Hint plays Wren', () => {
     const s = opening({ kind: 'fallKill', n: 1 });
     const f = describeHint(s, stepFor(s, 'wren', { bonusOut: true }), false, 1)!;
-    expect(f.text).toBe(
+    expect(f.note).toBe(
       t('hint.tryOutBy', { need: t('hint.need.fallKill'), hero: HEROES.osric.name }),
     );
-    expect(f.text).not.toContain(HEROES.wren.name);
+    expect(f.note).not.toContain(HEROES.wren.name);
   });
 
   it('a goal any hero can make names no hero', () => {
     const s = opening({ kind: 'multiKill', n: 2 });
     const f = describeHint(s, stepFor(s, 'osric', { bonusOut: true }), false, 1)!;
-    expect(f.text).toBe(t('hint.tryOut', { need: t('hint.need.multiKill') }));
-    for (const h of Object.values(HEROES)) expect(f.text).not.toContain(h.name);
+    expect(f.note).toBe(t('hint.tryOut', { need: t('hint.need.multiKill') }));
+    for (const h of Object.values(HEROES)) expect(f.note).not.toContain(h.name);
   });
 
   it('with the earner gone, the note names nobody', () => {
@@ -93,7 +94,7 @@ describe('words36: the ★ note names the hero who can earn the ★', () => {
       units: s.battle!.units.map((u) => (u.id === 'wren' ? { ...u, hp: 0 } : u)),
     };
     const f = describeHint(s, stepFor(s, 'osric', { bonusOut: true }), false, 1)!;
-    expect(f.text).toBe(t('hint.tryOut', { need: t('hint.need.chainKill') }));
+    expect(f.note).toBe(t('hint.tryOut', { need: t('hint.need.chainKill') }));
   });
 });
 
