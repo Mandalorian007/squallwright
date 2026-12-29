@@ -634,7 +634,12 @@ async function main(root: HTMLElement): Promise<void> {
               battles: {
                 label: words.title,
                 stars: total.got,
-                starsLabel: `${words.stars}: ${total.got} of ${total.of}`,
+                // es37: "of" through copy ("Batallas. Estrellas: 3 de 72").
+                starsLabel: t('words.stars.totalAria', {
+                  stars: words.stars,
+                  got: total.got,
+                  of: total.of,
+                }),
                 openNow: !!opts.battles,
                 onOpen: (o) =>
                   openBattleList(ctx.ui.stack, document, {

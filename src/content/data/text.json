@@ -727,6 +727,7 @@
       "housesN": "{n} houses were hit",
       "houses": "Houses were hit",
       "totalAria": "{stars}: {got} of {of}",
+      "ariaOf": "{n} of {of} stars",
       "rowAria": "{replay} {name}: {n} of 3 stars",
       "bestAria": "{best}: {n} of 3"
     },
@@ -820,7 +821,8 @@
       "end": "the end of the run",
       "upgrade": "{region}, picking an upgrade",
       "reward": "{region}, battle {n} won",
-      "battle": "{region}, {battle}"
+      "battle": "{region}, {battle}",
+      "boss": "{region}, the boss: {battle}"
     },
     "regionsHeld": "{done} of {total} regions held",
     "upgradeShort": {
@@ -849,8 +851,8 @@
         "one": "# battle",
         "other": "# battles"
       },
-      "boss": "boss: {boss}",
-      "final": "final: {boss}",
+      "boss": "the last is the boss, {boss}",
+      "final": "the last is the final boss, {boss}",
       "weather": "Weather here",
       "held": "{name}: already won",
       "after": "{name}: after the others",
@@ -1133,7 +1135,7 @@
     "to": {
       "the": "the {name}",
       "name": "{name}",
-      "through": "through {name}",
+      "tileOf": "{name}'s tile",
       "water": "the water",
       "litTile": "the lit tile",
       "wet": "the wet ground"
@@ -1148,6 +1150,7 @@
     },
     "saves": "{n, plural, one {Saves a house.} other {Saves # houses.}}",
     "kills": "{n, plural, one {Kills one.} other {Kills # of them.}}",
+    "killsShort": "{n, plural, one {Kills one.} other {Kills #.}}",
     "killsThe": "Kills {name}.",
     "setsUp": "{n, plural, one {Sets up a kill.} other {Sets up # kills.}}",
     "costsHouse": "{n, plural, one {Costs a house.} other {Costs # houses.}}",
@@ -1193,7 +1196,6 @@
     "approach": "Move {who} to the arrow to close in.",
     "move": "Move {who} to the arrow.",
     "moveThen": "Move {who} to the arrow, then {ability}.",
-    "moveThenShort": "{who} to the arrow, then {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {
@@ -1922,7 +1924,23 @@
     "yourTurn": "Your turn",
     "theirTurn": "The Drowned move",
     "heroDown": "{name} DOWN",
-    "falls": "FALLS!"
+    "falls": "FALLS!",
+    "tag": {
+      "down": "DOWN!",
+      "freezes": "freezes",
+      "skips": "skips"
+    },
+    "aria": {
+      "freezes": "The weather freezes this hero at the end of the turn",
+      "stoppedFrozen": "Attack stopped: frozen before it strikes",
+      "stoppedGone": "Attack stopped: its Drowned is gone before it strikes",
+      "houseHits": "House hit {n} times",
+      "houseHit": "House will be hit",
+      "attackN": "Attack: {n} damage",
+      "attack": "Attack",
+      "done": "Done this turn",
+      "spawn": "Drowned rise here, then move"
+    }
   },
   "hook": {
     "streak": {

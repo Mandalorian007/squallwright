@@ -130,7 +130,12 @@ export function runLabel(content: ContentPack, state: GameState | null): string 
       n: p.pips.filter((x) => x.state === 'done').length,
     });
   }
-  return t('flow.label.battle', { region: p.regionName, battle: p.battleLabel ?? '' });
+  // es37 (panel23l-b #5): the region's last battle is its boss, and the label says so, as the
+  // region map ("2 battles · the last is the boss") and the run's "Continue: the boss" do.
+  return t(p.boss ? 'flow.label.boss' : 'flow.label.battle', {
+    region: p.regionName,
+    battle: p.battleLabel ?? '',
+  });
 }
 
 /**

@@ -150,7 +150,10 @@ const CSS = `
 .sw-set__label { flex: 1 1 auto; min-width: 0; font-family: var(--sc-font); font-weight: 800; font-size: 18px;
   letter-spacing: 0.02em; color: var(--sc-text); }
 .sw-set__note { margin: -6px 0 0; font-size: 14px; line-height: 1.3; color: var(--sc-soft); }
-.sw-set__seg { display: flex; gap: 4px; flex: none; }
+/* es37 (panel23l-b #1, 360x640 Spanish at Larger: "Más grande" and "Tempestad" ran off the list's
+   edge): the choices drop under their label when the row is short of room, and wrap among
+   themselves if one line still can't hold them. Each keeps its 44 px target. */
+.sw-set__seg { display: flex; flex-wrap: wrap; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
 .sw-set__opt, .sw-set__btn { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 12px;
   font-family: var(--sc-font); font-weight: 800; font-size: 17px; letter-spacing: 0.02em; cursor: pointer;
   touch-action: manipulation; color: var(--sc-text);

@@ -27,7 +27,9 @@ import { parseSync } from 'vite';
 const HOLE = '\u0000';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-export const DIRS = ['src/ui', 'src/scenes', 'src/game', 'src/stormwatch'];
+// es37: src/render too: the board's chips and their names ("DOWN!", "❄ freezes", "Attack: 2
+// damage") were English on the Spanish board, out of this check's sight.
+export const DIRS = ['src/ui', 'src/scenes', 'src/game', 'src/stormwatch', 'src/render'];
 
 /**
  * Files (or folders, ending in `/`) that may keep literals. Each needs a reason. Keep it short:

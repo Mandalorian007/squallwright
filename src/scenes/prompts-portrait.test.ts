@@ -13,7 +13,7 @@ import { CUE_TEXT } from '../game/tutorial/cues';
 import { createRules, GLASS_MAX } from '../rules';
 import { createRng } from '../rules/rng';
 import type { AbilityId, GameState, UnitId } from '../rules/types';
-import { describeHint, wordCount } from '../ui/hint';
+import { describeHint, HINT_KEPT_WORDS, wordCount } from '../ui/hint';
 import { flowHint, type Selection } from './battle-model';
 
 // The Hint's time box would close early on a loaded machine: the full search, every time.
@@ -29,6 +29,16 @@ const HIDDEN = /to act here|\b(Tap|Click|Press) (Bolt|Gust|Rime|Draft|Lash|Haul|
 const check = (line: string | null | undefined, where: string) => {
   if (!line) return;
   expect(wordCount(line), `${where}: "${line}"`).toBeLessThanOrEqual(10);
+  expect(line, where).not.toMatch(HIDDEN);
+};
+
+/**
+ * hint37: a Hint line keeps its gain and its price, so it may run past ten words to
+ * `HINT_KEPT_WORDS`; one with nothing to keep is still ten at most.
+ */
+const hintCheck = (line: string | null | undefined, where: string) => {
+  if (!line) return;
+  expect(wordCount(line), `${where}: "${line}"`).toBeLessThanOrEqual(HINT_KEPT_WORDS);
   expect(line, where).not.toMatch(HIDDEN);
 };
 
@@ -72,8 +82,12 @@ describe('portrait prompts (flow15)', () => {
           );
         }
         const plan = hintPlan(rules, s);
-        check(describeHint(s, plan, true, 1)?.text, `${map} hint stage 1`);
-        check(describeHint(s, plan, true, 2)?.text, `${map} hint stage 2`);
+        // hint37: a first tap with the ★ note leads the move's own line with it: each part is
+        // short on its own, and the move line follows the stage 2 rule.
+        const one = describeHint(s, plan, true, 1);
+        check(one?.note, `${map} hint stage 1 note`);
+        hintCheck(one?.note ? one.text.slice(one.note.length) : one?.text, `${map} hint stage 1`);
+        hintCheck(describeHint(s, plan, true, 2)?.text, `${map} hint stage 2`);
         const a = chooseBotAction(rules, s, rng);
         if (!a) break;
         s = rules.applyAction(s, a).state;

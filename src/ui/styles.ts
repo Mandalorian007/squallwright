@@ -205,7 +205,8 @@ ${PL} .sw-wcard { padding: 3px 6px 3px 8px; gap: 0 6px; }
 ${PL} .sw-wcard__name { font-size: 16px; }
 ${PL} .sw-pip { width: 9px; height: 9px; }
 ${PL} .sw-wcard__role, ${PL} .sw-wcard__kit { display: none; }
-${PL} .sw-wcard__state { font-size: 11px; }
+/* es37 (panel23l-b #3, D-106): the status words are a HUD label, 12 px or more. */
+${PL} .sw-wcard__state { font-size: 12px; }
 ${PP} .sw-units { flex-direction: row; height: 100%; gap: 4px; }
 ${PP} .sw-wcard { flex: 1 1 0; min-width: 0; padding: 3px 6px 3px 8px; gap: 0 4px; }
 ${PP} .sw-wcard__name { font-size: 16px; }
@@ -573,6 +574,8 @@ ${PL} .sw-ctl__lines { gap: 2px; white-space: nowrap; }
    with no card yet the empty glyph steps aside to give it the room. */
 ${PL} .sw-alm__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 ${PL} .sw-alm[data-none] .sw-glyph { display: none; }
+/* es37: a long weather name ("BORRASCA" at Larger) takes the glyph's room rather than be cut. */
+${PL} .sw-alm[data-tight] .sw-glyph { display: none; }
 ${PL} .sw-abtn__stat { white-space: normal; }
 ${PL} .sw-end { height: 100%; justify-content: flex-end; }
 ${PL} .sw-end__btn { min-height: 50px; flex: none; }

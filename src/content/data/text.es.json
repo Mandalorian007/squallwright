@@ -711,6 +711,7 @@
       "housesN": "Golpearon {n} casas",
       "houses": "Golpearon casas",
       "totalAria": "{stars}: {got} de {of}",
+      "ariaOf": "{n} de {of} estrellas",
       "rowAria": "{replay} {name}: {n} de 3 estrellas",
       "bestAria": "{best}: {n} de 3"
     },
@@ -804,7 +805,8 @@
       "end": "el final de la partida",
       "upgrade": "{region}, eligiendo mejora",
       "reward": "{region}, batalla {n} ganada",
-      "battle": "{region}, {battle}"
+      "battle": "{region}, {battle}",
+      "boss": "{region}, el jefe: {battle}"
     },
     "regionsHeld": "{done} de {total} regiones a salvo",
     "upgradeShort": {
@@ -833,8 +835,8 @@
         "one": "# batalla",
         "other": "# batallas"
       },
-      "boss": "jefe: {boss}",
-      "final": "final: {boss}",
+      "boss": "la última es el jefe, {boss}",
+      "final": "la última es el jefe final, {boss}",
       "weather": "Clima aquí",
       "held": "{name}: ya ganaste aquí",
       "after": "{name}: después de las demás",
@@ -1117,7 +1119,7 @@
     "to": {
       "the": "al {name}",
       "name": "a {name}",
-      "through": "a través de {name}",
+      "tileOf": "a la casilla de {name}",
       "water": "al agua",
       "litTile": "a la casilla iluminada",
       "wet": "al suelo mojado"
@@ -1132,6 +1134,7 @@
     },
     "saves": "{n, plural, one {Salva una casa.} other {Salva # casas.}}",
     "kills": "{n, plural, one {Elimina a uno.} other {Elimina a # de ellos.}}",
+    "killsShort": "{n, plural, one {Elimina a uno.} other {Elimina a #.}}",
     "killsThe": "Elimina {name}.",
     "setsUp": "{n, plural, one {Prepara una baja.} other {Prepara # bajas.}}",
     "costsHouse": "{n, plural, one {Cuesta una casa.} other {Cuesta # casas.}}",
@@ -1177,7 +1180,6 @@
     "approach": "Mueve a {who} a la flecha para acercarte.",
     "move": "Mueve a {who} a la flecha.",
     "moveThen": "Mueve a {who} a la flecha y luego {ability}.",
-    "moveThenShort": "{who} a la flecha y luego {ability}.",
     "step": "{who}: {ability} {target}."
   },
   "heroPanel": {
@@ -1906,7 +1908,23 @@
     "yourTurn": "Tu turno",
     "theirTurn": "Mueven los Ahogados",
     "heroDown": "{name} CAE",
-    "falls": "¡CAE!"
+    "falls": "¡CAE!",
+    "tag": {
+      "down": "¡CAÍDO!",
+      "freezes": "se congela",
+      "skips": "no ataca"
+    },
+    "aria": {
+      "freezes": "El clima congela a este héroe al final del turno",
+      "stoppedFrozen": "Ataque detenido: se congela antes de golpear",
+      "stoppedGone": "Ataque detenido: su Ahogado cae antes de golpear",
+      "houseHits": "Casa golpeada {n} veces",
+      "houseHit": "La casa recibirá un golpe",
+      "attackN": "Ataque: {n} de daño",
+      "attack": "Ataque",
+      "done": "Hecho este turno",
+      "spawn": "Aquí surgen Ahogados y luego se mueven"
+    }
   },
   "hook": {
     "streak": {
