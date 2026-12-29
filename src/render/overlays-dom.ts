@@ -144,8 +144,9 @@ const CSS = `
   text-transform: uppercase; letter-spacing: 0.02em; text-align: center; opacity: 0.9;
   text-shadow: 0 0 3px #22143a, 0 0 6px #22143a, 0 2px 0 #22143a; }
 /* gatefix31 (i18n22 xx at 390x844): a long locale's "then move" line ran 112 px out of the 100 px
-   box. The spawn words may wrap at a space, or anywhere as a last resort, inside their box. */
-.sw-bdg--spawn span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+   box. cap38 (iPhone 667x375, Spanish: "AHOGADO / S"): the words wrap only at a space, never
+   inside a word; a word wider than the box sets its line a little smaller (fitFloor). */
+.sw-bdg--spawn span { max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: normal; }
 .sw-bdg--spawn span:first-child { font-size: ${FLOOR * 0.17}px; letter-spacing: 0; }
 .sw-bdg--spawn span + span { font-size: ${FLOOR * 0.13}px; letter-spacing: 0; margin-top: ${FLOOR * 0.04}px; opacity: 0.9; }
 .sw-bdg--out.sw-bdg--down { background: #d42a1f; color: #fff; font-size: 15px; font-weight: 900;
@@ -177,6 +178,25 @@ const ICON: Record<Exclude<BadgeKind, 'threat' | 'spawn' | 'done'>, string> = {
   // fall9: a Drowned a push sends to its death: the same skull, red on a dark chip.
   fell: '',
 };
+
+/**
+ * cap38 (iPhone 667x375, Spanish: "AHOGADO / S" at 7 px): a floor label's line whose longest word
+ * is wider than the label's box sets that line smaller until it fits, so no word is ever cut in
+ * two. Run once per content (a write, then reads); a hidden label is shown for the measure.
+ */
+export function fitFloor(el: HTMLElement): void {
+  const was = el.hidden;
+  if (was) el.hidden = false;
+  for (const s of el.querySelectorAll<HTMLElement>(':scope > span')) {
+    s.style.fontSize = '';
+    for (let k = 0; k < 4 && s.clientWidth > 0 && s.scrollWidth > s.clientWidth + 0.5; k++) {
+      const px = Number.parseFloat(getComputedStyle(s).fontSize);
+      if (!(px > 0)) break;
+      s.style.fontSize = `${Math.floor(((px * s.clientWidth) / s.scrollWidth) * 10) / 10}px`;
+    }
+  }
+  if (was) el.hidden = true;
+}
 
 export class BoardBadges {
   private readonly layer: HTMLDivElement;
@@ -595,6 +615,7 @@ export class BoardBadges {
         s.textContent = w;
         el.append(s);
       }
+      fitFloor(el);
       el.setAttribute('aria-label', t('juice.aria.spawn'));
       return;
     }

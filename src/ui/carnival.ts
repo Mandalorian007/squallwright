@@ -913,6 +913,19 @@ ${PL} .sw-ctl .sw-hb[data-act="restart"] .sw-ctl__lines { display: block; white-
    (hud/render.ts fitLabels). Their names stay their accessible names. */
 ${PL} .sw-ctl .sw-hb.sw-hb[data-fit="icon"] .sw-ctl__lines { display: none; }
 ${PL} .sw-ctl .sw-hb.sw-hb[data-fit="icon"] svg.sw-ico { display: block; width: 24px; height: 24px; }
+/* cap38: ↶ and ↻ alone read as "redo". Where the full words won't fit, the icon sits over a short
+   word ("Atrás", "Repetir"); upright, Undo and Hint always wear theirs. 12 px, one line, never cut:
+   a word that won't fit leaves the icon alone (hud/render.ts fitLabels). */
+.sw-ctl__cap { display: none; }
+${PL} .sw-ctl .sw-hb.sw-hb[data-fit="short"] { flex-direction: column; gap: 1px; }
+${PL} .sw-ctl .sw-hb.sw-hb[data-fit="short"] .sw-ctl__lines { display: none; }
+${PL} .sw-ctl .sw-hb.sw-hb[data-fit="short"] svg.sw-ico { display: block; width: 18px; height: 18px; }
+${PL} .sw-ctl .sw-hb[data-fit="short"] .sw-ctl__cap,
+${PP} .sw-ctl .sw-hb:not([data-fit="icon"]) .sw-ctl__cap { display: block; max-width: 100%; overflow: hidden;
+  white-space: nowrap; font-size: 12px; line-height: 1; letter-spacing: 0; }
+${PP} .sw-ctl .sw-hb:not([data-fit="icon"]) .sw-ico { width: 22px; height: 22px; }
+${PP} .sw-ctl .sw-ctl__hint:not([data-fit="icon"]) .sw-ctl__lines { display: flex; max-width: 100%;
+  overflow: hidden; white-space: nowrap; font-size: 12px; line-height: 1; letter-spacing: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .sw-hb { transition: none; }

@@ -38,6 +38,9 @@ export function mountControls(hud: HudCore): void {
     },
     iconSvg('undo'),
     h('span', { class: 'sw-ctl__lines' }, UNDO_WORDS.label, undoSub),
+    // cap38: the short word under the icon where the full one won't fit ("Atrás" in Spanish at
+    // 667 px, and upright always), so ↶ never stands alone (hud/render.ts fitLabels).
+    h('span', { class: 'sw-ctl__cap', 'aria-hidden': 'true' }, t('hud.controls.undoShort')),
   );
   hud.rewindBtn = h(
     'button',
@@ -66,6 +69,8 @@ export function mountControls(hud: HudCore): void {
       ),
       rewindSub,
     ),
+    // cap38: ↻ alone read as "redo": its short word goes under it where the full one won't fit.
+    h('span', { class: 'sw-ctl__cap', 'aria-hidden': 'true' }, t('hud.controls.restartShort')),
   );
   // D-032: the Hint slot. The help lane wires what a tap shows (the strong bot's next action);
   // the HUD only raises `{ kind: 'hint' }`.
