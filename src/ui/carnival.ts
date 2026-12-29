@@ -831,6 +831,16 @@ ${PP} .sw-read[data-long="2"] { font-size: 12px; }
 /* Desktop and tablet: Undo and Restart side by side, Hint on its own row under them (as landscape). */
 .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl { flex-wrap: wrap; row-gap: 6px; }
 .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl .sw-ctl__hint { flex-basis: 100%; }
+/* ipad37: a tablet's right rail is 200 px (1024x680): "Turn 2 of 4" (and at Larger text "Turno 1
+   de 4", 144 px) ran under Sound and Pause, and "Deshacer" was cut in its 51 px. The turn words
+   wrap between the word and the count when they must, and at Larger text Undo and Restart keep
+   their Normal labels with a little less inset, as on a phone on its side (above). */
+.tc-overlay:not([data-form-factor^="phone"]) .sw-turn__text { white-space: normal; min-width: 0; }
+.tc-overlay:not([data-form-factor^="phone"]) .sw-turn__count,
+.tc-overlay:not([data-form-factor^="phone"]) .sw-turn__bonuslabel { white-space: nowrap; }
+${LT} .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl .sw-hb:not(.sw-ctl__hint) { --tc-text-scale: 1;
+  padding-left: 3px; padding-right: 3px; }
+${LT} .tc-overlay:not([data-form-factor^="phone"]) .sw-ctl .sw-ctl__lines { line-height: 1.05; }
 
 /* Narrow phones (360 px): the top bar and the hero buttons give up a little so no word is cut. */
 @media (max-width: 380px) {
