@@ -807,6 +807,48 @@ const SCREENS5 = `
   :root[data-sw-text] .sw-run__tail > .sw-run__chips { margin-top: 0; }
   :root[data-sw-text] .sw-run__win .sw-stars__words { line-height: 1.22; }
 }
+/* ipad37 (owner, iPad landscape 1180x700 in Safari: Continue cut off under the reward card): on a
+   tablet or laptop the card's row is never taller than the room the strip and the buttons leave
+   it, so the buttons always sit on screen and a card too tall for that room scrolls inside. Rows:
+   strip, the space above, the card, the buttons, the space below (1 : 0.6, as before). The card's
+   row keeps room for its shadow, since a scrolling box clips what hangs outside it. */
+@media (orientation: landscape) and (min-height: 461px), (orientation: portrait) and (min-width: 700px) and (min-height: 701px) {
+  .sw-run[data-screen='reward'], .sw-run[data-screen='won'], .sw-run[data-screen='lost'] {
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, max-content) auto minmax(0, 0.6fr); }
+  .sw-run[data-screen='reward'] > .sw-run__strip, .sw-run[data-screen='won'] > .sw-run__strip,
+  .sw-run[data-screen='lost'] > .sw-run__strip { grid-row: 1; }
+  .sw-run[data-screen='reward'] > .sw-run__center, .sw-run[data-screen='won'] > .sw-run__center,
+  .sw-run[data-screen='lost'] > .sw-run__center { grid-row: 3; min-height: 0; overflow-y: auto;
+    overscroll-behavior: contain; touch-action: pan-y; justify-content: safe center;
+    padding-top: 6px; padding-bottom: 12px; }
+  .sw-run[data-screen='reward'] .sw-run__center > *, .sw-run[data-screen='won'] .sw-run__center > *,
+  .sw-run[data-screen='lost'] .sw-run__center > * { flex-shrink: 0; }
+  .sw-run[data-screen='reward'] > .sw-run__foot, .sw-run[data-screen='won'] > .sw-run__foot,
+  .sw-run[data-screen='lost'] > .sw-run__foot { grid-row: 4; }
+}
+/* ipad37: on a landscape tablet or laptop the card's type and spacing follow the screen's height
+   (dvh, so Safari's bars count), not its short side alone: at 700 px tall the headline, stars and
+   gaps step down so the card and Continue share the screen. At Larger text the town chip, the
+   heroes line and the counts share rows in a wider card instead of stacking. */
+@media (orientation: landscape) and (min-height: 461px) and (max-height: 1000px) {
+  .sw-run__win { gap: clamp(6px, 1.2dvh, 14px);
+    padding: clamp(12px, 2.4dvh, 26px) clamp(14px, 3vmin, 26px) clamp(14px, 2.6dvh, 28px); }
+  .sw-run__win .sw-run__h { font-size: clamp(28px, 5.8dvh, 52px); }
+  .sw-run__win .sw-stars--big .sw-star { font-size: clamp(44px, 8.6dvh, 76px); }
+  .sw-run__saved { font-size: clamp(20px, 3.2dvh, 28px); }
+  .sw-run__win .sw-stars__words, .sw-run__heal { font-size: clamp(17px, 2.5dvh, 22px); }
+  :root[data-sw-text] .sw-run__win { width: min(100%, 820px); }
+  :root[data-sw-text] .sw-run__tail { flex-flow: row wrap; justify-content: center; column-gap: 10px; row-gap: 4px; }
+  :root[data-sw-text] .sw-run__tail > .sw-run__chips { margin-top: 0; }
+}
+/* ipad37: an upright tablet (820x1100) gave the card a phone's 420 px, so its lines wrapped twice
+   and the card stood 890 px tall at Larger text. It takes the room a tablet has. */
+@media (orientation: portrait) and (min-width: 700px) and (min-height: 701px) {
+  .sw-run__win { width: min(100%, 600px); }
+  :root[data-sw-text] .sw-run__win { width: min(100%, 680px); }
+  :root[data-sw-text] .sw-run__tail { flex-flow: row wrap; justify-content: center; column-gap: 10px; row-gap: 4px; }
+  :root[data-sw-text] .sw-run__tail > .sw-run__chips { margin-top: 0; }
+}
 /* polish32 (panel23h-b #1): whatever a card holds, its button is never off screen. On a short
    upright phone the card's row may shrink below its content and scroll inside (it was overflow
    hidden: the 360x640 tester dragged and nothing moved), so the foot keeps its place under it.
