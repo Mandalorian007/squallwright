@@ -18,6 +18,7 @@
  * Positions come from a projection the render layer gives each frame (canvas CSS px); the layer
  * sits in the HUD's layout layer like the health plates (health.ts), under the HUD's panels.
  */
+import { t } from '../content/copy';
 import { THREAT_STD } from '../game/a11y/cb';
 import { SKULL_MASK } from './health';
 
@@ -52,6 +53,8 @@ export interface BoardBadge {
    * diamond, never the red one, so the board agrees with End turn's "Houses safe".
    */
   stopped?: 'frozen' | 'gone';
+  /** Stopped: a hero the weather freezes this turn (truth15), not a Drowned's attack stopped. */
+  chill?: boolean;
   /**
    * hurl12 (critic11 P1: chips floated a tile off the unit they describe): stays at its anchor,
    * only kept on screen; it never steps aside for another chip or a unit.
@@ -534,11 +537,13 @@ export class BoardBadges {
       el.append(s);
       el.setAttribute(
         'aria-label',
-        b.text === 'freezes'
-          ? 'The weather freezes this hero at the end of the turn'
-          : b.stopped === 'frozen'
-            ? 'Attack stopped: frozen before it strikes'
-            : 'Attack stopped: its Drowned is gone before it strikes',
+        t(
+          b.chill
+            ? 'juice.aria.freezes'
+            : b.stopped === 'frozen'
+              ? 'juice.aria.stoppedFrozen'
+              : 'juice.aria.stoppedGone',
+        ),
       );
       return;
     }
@@ -555,7 +560,10 @@ export class BoardBadges {
         s.textContent = `\u00d7${n}`;
         el.append(s);
       }
-      el.setAttribute('aria-label', n > 1 ? `House hit ${n} times` : 'House will be hit');
+      el.setAttribute(
+        'aria-label',
+        n > 1 ? t('juice.aria.houseHits', { n }) : t('juice.aria.houseHit'),
+      );
       return;
     }
     if (b.kind === 'threat') {
@@ -564,14 +572,17 @@ export class BoardBadges {
       const s = el.ownerDocument.createElement('span');
       s.textContent = b.n && b.n > 0 ? String(b.n) : '!';
       el.append(s);
-      el.setAttribute('aria-label', b.n ? `Attack: ${b.n} damage` : 'Attack');
+      el.setAttribute(
+        'aria-label',
+        b.n ? t('juice.aria.attackN', { n: b.n }) : t('juice.aria.attack'),
+      );
       return;
     }
     if (b.kind === 'done') {
       el.className = 'sw-bdg sw-bdg--done';
       el.dataset.badge = 'done';
       el.textContent = '\u2713';
-      el.setAttribute('aria-label', 'Done this turn');
+      el.setAttribute('aria-label', t('juice.aria.done'));
       return;
     }
     if (b.kind === 'spawn') {
@@ -579,12 +590,12 @@ export class BoardBadges {
       el.dataset.badge = 'spawn';
       // Polish5 (critic5 #3): it says what comes, not only when: "DROWNED" over a smaller
       // "next turn" ('|' splits the lines), so the tile reads as where the Drowned rise.
-      for (const w of (b.text ?? 'Drowned|next turn').split('|')) {
+      for (const w of (b.text ?? t('words.spawnLabel')).split('|')) {
         const s = el.ownerDocument.createElement('span');
         s.textContent = w;
         el.append(s);
       }
-      el.setAttribute('aria-label', 'Drowned rise here, then move');
+      el.setAttribute('aria-label', t('juice.aria.spawn'));
       return;
     }
     // A pooled chip may have been a floor label or a diamond: drop its old name (hint9 saw a

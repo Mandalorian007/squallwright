@@ -95,6 +95,12 @@ const CSS = `
    the badge ("✓ REPLAY" / "✓ REPETIR"). The badge rides higher, and the words start below it. */
 .sw-title__pair > .sw-btn.sw-title__daily--streak { padding-top: 18px; padding-bottom: 8px; }
 .sw-title__pair > .sw-btn.sw-title__daily--streak > .sw-title__streak { top: -15px; }
+/* es37 (panel23l-b #4, 667x375, Spanish, Larger, a daily-only player: no run, so the Daily button
+   stands alone under Play): its one line ran under the badge ("…#1[🔥3]"). On a short screen the
+   lone Daily button's words start below the badge, as the pair's do. */
+@media (max-height: 460px) {
+  .sw-title__actions > .sw-btn.sw-title__daily--streak { padding-top: 20px; padding-bottom: 2px; }
+}
 .sw-title__streak[data-state='risk'] { color: #d8cdb0; background: #1c2528;
   box-shadow: inset 0 0 0 1px rgba(221, 210, 179, 0.45), 0 2px 0 rgba(2, 8, 10, 0.7); }
 .sw-title__streak[data-state='safe'] .sw-flame { animation: sw-flame-lick 1.6s ease-in-out infinite;

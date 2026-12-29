@@ -346,7 +346,8 @@ export function heroDowns(
 }
 
 /** The danger chip's word over a downed hero: "FALLS!" or "DOWN!". */
-export const downWord = (d: Pick<HeroDown, 'falls'>): string => (d.falls ? 'FALLS!' : 'DOWN!');
+export const downWord = (d: Pick<HeroDown, 'falls'>): string =>
+  t(d.falls ? 'juice.falls' : 'juice.tag.down');
 
 /**
  * The aim card's red warning line (ally8): "Hesper falls!", "Wren goes down!", or both names.
