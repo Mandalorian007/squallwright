@@ -46,7 +46,7 @@ ${LT} ${PP} .sw-glass__num { --tc-text-scale: 1; }
 ${LT} ${PP} .sw-alm__now { flex-wrap: wrap; row-gap: 0; }
 ${LT} ${PP} .sw-alm__name { --tc-text-scale: 1; }
 ${LT} ${PP} .sw-alm__band, ${LT} ${PP} .sw-alm__then, ${LT} ${PP} ${AIM} .sw-alm__band {
-  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; --tc-text-scale: 1;
+  white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; --tc-text-scale: 1;
   line-height: 1.05; }
 ${LT} ${PP} .sw-alm__then-name { --tc-text-scale: 1; }
 ${LT} ${PP} .sw-turn__num { --tc-text-scale: 1; line-height: 1; }
@@ -515,6 +515,9 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
    ("On puddles") gives way to the goal line. */
 @media (max-width: 379px) {
   ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { display: none; }
+  /* gate37: at Larger text the forecast ("→ Frost") has under a word's width here and split
+     mid-word ("Fro/st"); it gives way too, and stays in the sheet. */
+  ${LT} ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__then { display: none; }
 }
 /* i18n22: another locale's words run longer ("En charcos", "Próximo: Lluvia"): the chip's two
    lines wrap and shrink instead of clipping. English keeps its one-line layout. */
@@ -522,7 +525,7 @@ ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__ba
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__name { font-size: clamp(13px, 4vw, 16px); }
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__band,
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__then { white-space: normal; overflow: visible;
-  text-overflow: clip; overflow-wrap: anywhere; font-size: 11px; line-height: 1.05; }
+  text-overflow: clip; overflow-wrap: break-word; font-size: 11px; line-height: 1.05; }
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-alm__then-name { font-size: 11px; }
 :root[data-locale]:not([data-locale="en"]) ${PP} .tc-region[data-region="top"]:has(.sw-turn__aim:not([hidden])) .sw-alm__band { font-size: 11px; }
 :root[data-locale]:not([data-locale="en"]) ${PP} .sw-end > .sw-end__btn,
