@@ -571,7 +571,7 @@ const TAP_CLICK_MS = 700;
  * Such a stray click is stopped and given to the tapped button instead: one tap, one action.
  * Keyboard and screen-reader activation click the button itself and pass straight through.
  */
-function ownTap(list: HTMLElement): void {
+export function ownTap(list: HTMLElement): void {
   const control = (e: Event) => {
     const c = (e.target as Element | null)?.closest?.('button, summary') ?? null;
     return c && list.contains(c) ? (c as HTMLElement) : null;
