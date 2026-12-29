@@ -1623,7 +1623,9 @@
       "lastStep": "Último paso",
       "move": "Mover",
       "restart": "Reiniciar",
-      "restartLong": "turno"
+      "restartLong": "turno",
+      "undoShort": "Atrás",
+      "restartShort": "Repetir"
     },
     "chip": {
       "frost": "En casillas ❄︎",

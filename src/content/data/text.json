@@ -1639,7 +1639,9 @@
       "lastStep": "Last step",
       "move": "Move",
       "restart": "Restart",
-      "restartLong": "turn"
+      "restartLong": "turn",
+      "undoShort": "Undo",
+      "restartShort": "Restart"
     },
     "chip": {
       "frost": "On ❄︎ tiles",

@@ -41,6 +41,17 @@ export function linesOf(rects: readonly { top: number; width: number }[], fontPx
   return tops.length;
 }
 
+/**
+ * How large `el` is drawn against its layout size (a transform's scale: the board's floor labels
+ * are a 100 px box scaled to their tile), so line spacing is read in screen px. 1 when unscaled.
+ */
+export function drawnScale(el: Element): number {
+  const h = (el as HTMLElement).offsetHeight;
+  if (!(h > 0)) return 1;
+  const r = el.getBoundingClientRect().height;
+  return r > 0 ? r / h : 1;
+}
+
 /** The words of `text`, with where each starts. */
 export function wordsOf(text: string): { word: string; at: number }[] {
   const out: { word: string; at: number }[] = [];
@@ -59,12 +70,13 @@ export function midWordBreaks(roots: readonly ParentNode[]): string[] {
       const el = n.parentElement;
       const text = n.textContent ?? '';
       if (!el || !text.trim() || el instanceof SVGElement) continue;
-      // The board's chips and juice are fitted or fly by; the clip check skips them too.
-      if (el.closest('.sw-juice, .sw-bdg-layer, .sw-sr')) continue;
+      // Juice flies by. cap38: the board's badges are checked too (a spawn label broke
+      // "AHOGADO / S"); its words are scaled to their tile, so lines are told apart on screen.
+      if (el.closest('.sw-juice, .sw-sr')) continue;
       if (el.getClientRects().length === 0) continue;
       const cs = getComputedStyle(el);
       if (cs.hyphens === 'auto' || cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre') continue;
-      const font = Number.parseFloat(cs.fontSize) || 16;
+      const font = (Number.parseFloat(cs.fontSize) || 16) * drawnScale(el);
       let seen: boolean | null = null;
       for (const { word, at } of wordsOf(text)) {
         range.setStart(n, at);

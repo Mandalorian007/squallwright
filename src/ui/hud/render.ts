@@ -312,13 +312,18 @@ export function mountRender(hud: HudCore): void {
    * title36 (panel23k-b #4: that left "Deshacer" and "Reiniciar turno" at 10-11 px): LABEL_MIN is
    * a readable 12 px, and when Undo's or Restart's word still won't fit, both show their icons
    * instead (as upright, where they are icons only); the name stays their accessible name.
+   * cap38: icons alone read as "redo": now a short word goes under each icon first (on its side
+   * and upright), and an icon stands alone only where even that won't fit.
    */
   const LABEL_MIN = 12;
+  /** cap38: what the upright fit was measured for; it is measured again only when this changes. */
+  let uprightFit = '';
+  let uprightFor: Element | null = null;
   function fitLabels(): void {
     const labels = [...hud.controls.querySelectorAll<HTMLElement>('.sw-ctl__lines')];
     const pair = [...hud.controls.querySelectorAll<HTMLElement>('.sw-hb:not(.sw-ctl__hint)')];
-    for (const e of labels) e.style.fontSize = '';
-    for (const b of pair) b.removeAttribute('data-fit');
+    const hint = hud.controls.querySelector<HTMLElement>('.sw-ctl__hint');
+    const caps = [...hud.controls.querySelectorAll<HTMLElement>('.sw-ctl__cap')];
     // es37 (panel23l-b checks: Restart showed its icon alone in Spanish): an icon-only Undo or
     // Restart (upright always, on its side when its word won't fit) still names itself on hover
     // and long-press, the same words as its accessible name.
@@ -327,8 +332,52 @@ export function mountRender(hud: HudCore): void {
       if (name && b.title !== name) b.title = name;
     }
     fitMove();
+    const reset = (): void => {
+      for (const e of [...labels, ...caps]) e.style.fontSize = '';
+      for (const b of pair) b.removeAttribute('data-fit');
+      hint?.removeAttribute('data-fit');
+    };
+    /** Sets `e` a pixel smaller until it fits (no smaller than LABEL_MIN); whether it still spills. */
+    const shrink = (e: HTMLElement | null): boolean => {
+      if (!e || e.getClientRects().length === 0) return false;
+      let px = Number.parseFloat(getComputedStyle(e).fontSize);
+      while (e.scrollWidth > e.clientWidth + 0.5 && px > LABEL_MIN) {
+        px = Math.max(LABEL_MIN, Math.ceil(px) - 1);
+        e.style.fontSize = `${px}px`;
+      }
+      return e.scrollWidth > e.clientWidth + 0.5;
+    };
+    if (hud.portrait()) {
+      // cap38: upright, Undo (and Hint) wear a short word under the icon ("Atrás", "Pista"),
+      // Larger text's size where it fits; one that won't fit its 44 px button at 12 px leaves the
+      // icon alone (its name still says it). The words never change mid-battle, so they are
+      // measured only when the screen, the text size, the language or the fonts do (no layout
+      // read on every render).
+      const doc = hud.controls.ownerDocument;
+      const root = doc.documentElement;
+      const key = [
+        doc.defaultView?.innerWidth,
+        doc.defaultView?.innerHeight,
+        root.dataset.swText,
+        root.lang,
+        doc.fonts?.status,
+        hint?.hidden,
+        hud.controls.getClientRects().length,
+      ].join(' ');
+      if (key === uprightFit && uprightFor === pair[0]) return;
+      uprightFit = key;
+      uprightFor = pair[0] ?? null;
+      reset();
+      for (const b of pair)
+        if (shrink(b.querySelector('.sw-ctl__cap'))) b.setAttribute('data-fit', 'icon');
+      if (hint && shrink(hint.querySelector('.sw-ctl__lines')))
+        hint.setAttribute('data-fit', 'icon');
+      return;
+    }
+    uprightFit = '';
+    reset();
     if (!hud.landscape()) return;
-    let icons = false;
+    let short = false;
     for (const e of labels) {
       if (e.getClientRects().length === 0) continue;
       let px = Number.parseFloat(getComputedStyle(e).fontSize);
@@ -336,8 +385,15 @@ export function mountRender(hud: HudCore): void {
         px -= 1;
         e.style.fontSize = `${px}px`;
       }
-      if (e.scrollWidth > e.clientWidth + 0.5 && !e.closest('.sw-ctl__hint')) icons = true;
+      if (e.scrollWidth > e.clientWidth + 0.5 && !e.closest('.sw-ctl__hint')) short = true;
     }
+    if (!short) return;
+    // cap38: Undo's or Restart's full words won't fit (Spanish at 667 px): both show the icon
+    // over a short word ("Atrás", "Repetir"), never ↶ and ↻ alone; only if even that won't fit
+    // do they fall back to their icons.
+    for (const b of pair) b.setAttribute('data-fit', 'short');
+    let icons = false;
+    for (const b of pair) if (shrink(b.querySelector('.sw-ctl__cap'))) icons = true;
     if (icons) for (const b of pair) b.setAttribute('data-fit', 'icon');
   }
 
